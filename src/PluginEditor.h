@@ -117,7 +117,9 @@ class Display : public juce::Component
 {
 public:
     void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override { if (onClick) onClick(); }
     juce::String line1, line2;
+    std::function<void()> onClick;            /* (the kits as a menu) */
 };
 
 /* a column of LEDs: the main out's level */

@@ -49,6 +49,7 @@ enum {
     P_LEVEL,                                       /* + instrument */
     P_PAN = P_LEVEL + FB_NINST,                    /* + instrument */
     P_ACCENT = P_PAN + FB_NINST, P_SHUFFLE, P_DRIVE, P_VOLUME, P_QUALITY,
+    P_SEQ_MODE, P_MIDI_OUT,                        /* (added in 0.2.0: at the end, the others keep their numbers) */
     FB_NPARAM
 };
 
@@ -66,6 +67,9 @@ float fb_param_max(int p);               /* 1 for a knob or a switch, count - 1 
 void fb_value_text(int p, float v, char *out, int len);   /* "4.2", "128 BPM", "L 30" */
 float fb_tempo_bpm(float v);             /* the TEMPO knob: 40 .. 250 BPM */
 enum { Q_ECO, Q_HIGH };                  /* QUALITY: the oscillators plain, or band-limited */
+/* SEQ MODE: the sequencer follows the DAW's transport (and its own clock while the DAW stands), runs only on its own
+ * clock (PLAY), or is off: the instruments are played by MIDI notes, the pads and the instrument buttons only */
+enum { SM_DAW, SM_FREE, SM_TRIGGER };
 
 /* -------------------------------------------------------------------------------- the patterns --- */
 #define FB_STEPS 32                      /* A: 0..15, B: 16..31 */
@@ -92,8 +96,14 @@ float fb_get(const fb_t *e, int p);
 /* a hit now: gain 0..1 (the level), accent 0..1 (the accent's punch) */
 void fb_trigger(fb_t *e, int inst, float gain, float accent);
 /* a hit from the keys or the pads: velocity 0..1; with REC on and the sequencer running it is written into the
- * pattern at the nearest step */
-void fb_play_hit(fb_t *e, int inst, float velocity);
+ * pattern at the nearest step; echo: it goes to the MIDI out too (the pads: yes; the MIDI in: no) */
+void fb_play_hit(fb_t *e, int inst, float velocity, int echo);
+
+/* the hits as notes for the MIDI out: what the sequencer and the pads played since the last call, each at its sample
+ * in the last fb_render (a pad's: 0) */
+typedef struct { int offset, inst; float velocity; } fb_event_t;
+int fb_take_events(fb_t *e, fb_event_t *out, int max);
+extern const int FB_GM_NOTE[FB_NINST];   /* each instrument's General MIDI note */
 void fb_all_off(fb_t *e);
 
 /* the clock: the host's tempo, its position (quarter notes) and whether it plays, once a block; when the host does

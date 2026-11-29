@@ -73,7 +73,7 @@ const int FB_NKITS = (int)(sizeof(FB_KITS) / sizeof(FB_KITS[0]));
 static const kv_t *const KIT_VALUES[] = { K_CLASSIC, K_HARD, K_808, K_909, K_EBM, K_MINIMAL, K_ELECTRO, K_INDUSTRIAL,
                                           K_DUB, K_CONGA, K_LOFI, K_ACID };
 
-int fb_kit_keeps(int p) { return p == P_TEMPO || p == P_SHUFFLE || p == P_VOLUME; }
+int fb_kit_keeps(int p) { return p == P_TEMPO || p == P_SHUFFLE || p == P_VOLUME || p == P_SEQ_MODE || p == P_MIDI_OUT; }
 
 void fb_kit_values(int kit, float *v)
 {

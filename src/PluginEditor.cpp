@@ -441,6 +441,7 @@ void Panel::build()
         switch (i) {
         case 0: b->onPress = [this](const juce::MouseEvent &) {
                     if (proc.running.load() == 2) { message("THE HOST PLAYS"); return; }
+                    if ((int)std::lround(proc.value(P_SEQ_MODE)) == SM_TRIGGER) { message("TRIGGER: SEQ IS OFF"); return; }
                     proc.runRequest.store(proc.running.load() ? 0 : 1);
                 };
                 b->ledLevel = [this] {
@@ -529,13 +530,30 @@ void Panel::build()
                 if (r == 1) message(proc.saveKit(w->getTextEditorContents("name")) < 0 ? "COULD NOT SAVE" : "KIT SAVED");
             }), true);
         };
-        b = eb(1796, EY + 162, "HQ");
-        b->onPress = [this](const juce::MouseEvent &) {
-            auto *p = proc.param(P_QUALITY);
-            p->beginChangeGesture(); p->setValueNotifyingHost(proc.value(P_QUALITY) > 0.5f ? 0.0f : 1.0f); p->endChangeGesture();
-            touched(P_QUALITY);
+        /* SYNC: the sequencer with the DAW (lit), on its own clock (blinking), or off: TRIGGER, the notes and pads only */
+        b = eb(1796, EY + 162, "SYNC");
+        b->onPress = [this](const juce::MouseEvent &e) {
+            auto *p = proc.param(P_SEQ_MODE);
+            int m = ((int)std::lround(proc.value(P_SEQ_MODE)) + (e.mods.isShiftDown() ? 2 : 1)) % 3;
+            p->beginChangeGesture(); p->setValueNotifyingHost(p->convertTo0to1((float)m)); p->endChangeGesture();
+            message(m == SM_DAW ? "SEQ: DAW SYNC" : m == SM_FREE ? "SEQ: FREE RUN (PLAY)" : "TRIGGER: NOTES & PADS");
         };
-        b->ledLevel = [this] { return proc.value(P_QUALITY) > 0.5f ? 1.0f : 0.0f; };
+        b->ledLevel = [this] {
+            int m = (int)std::lround(proc.value(P_SEQ_MODE));
+            return m == SM_DAW ? 1.0f : m == SM_FREE ? ((blinkPhase / 8) % 2 ? 1.0f : 0.25f) : 0.0f;
+        };
+        /* the display: a click shows the kits */
+        display.onClick = [this] {
+            juce::PopupMenu menu;
+            int cur = proc.getCurrentProgram();
+            for (int i = 0; i < proc.getNumPrograms(); i++) {
+                if (i == FB_NKITS) menu.addSeparator();
+                menu.addItem(i + 1, juce::String(i + 1).paddedLeft('0', 2) + "  " + proc.getProgramName(i), true, i == cur);
+            }
+            menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&display), [this](int r) {
+                if (r > 0) { proc.setCurrentProgram(r - 1); lastTouched = -1; }
+            });
+        };
         for (int k = 0; k < 4; k++) {
             auto *bb = eb(1598.0f + 66.0f * (float)k, EY + 236.0f, k == 0 ? "BANK A" : k == 1 ? "B" : k == 2 ? "C" : "D");
             bb->onPress = [this, k](const juce::MouseEvent &) { proc.bank.store(k); message(juce::String("BANK ") + (char)('A' + k)); };
@@ -631,6 +649,26 @@ void Panel::stepPressed(int i, const juce::MouseEvent &e)
         case 3: clipboard.assign(1, pt); message("COPIED " + name); return;
         case 4: { uint8_t len = pt.len; std::memset(&pt, 0, sizeof pt); pt.len = len; message("CLEARED " + name); return; }
         case 5: if (!clipboard.empty()) { pt = clipboard[0]; message("PASTED TO " + name); } else message("NOTHING COPIED"); return;
+        case 8: {                                                          /* HH "Dump": the MIDI out on or off */
+            auto *p = proc.param(P_MIDI_OUT);
+            bool on = proc.value(P_MIDI_OUT) < 0.5f;
+            p->beginChangeGesture(); p->setValueNotifyingHost(on ? 1.0f : 0.0f); p->endChangeGesture();
+            message(on ? "MIDI OUT ON" : "MIDI OUT OFF");
+            return;
+        }
+        case 12: {                                                         /* MTC "Sync": the sequencer's mode */
+            auto *p = proc.param(P_SEQ_MODE);
+            int m = ((int)std::lround(proc.value(P_SEQ_MODE)) + 1) % 3;
+            p->beginChangeGesture(); p->setValueNotifyingHost(p->convertTo0to1((float)m)); p->endChangeGesture();
+            message(m == SM_DAW ? "SEQ: DAW SYNC" : m == SM_FREE ? "SEQ: FREE RUN (PLAY)" : "TRIGGER: NOTES & PADS");
+            return;
+        }
+        case 15: {                                                         /* MA "Setup": the oscillators' quality */
+            auto *p = proc.param(P_QUALITY);
+            p->beginChangeGesture(); p->setValueNotifyingHost(proc.value(P_QUALITY) > 0.5f ? 0.0f : 1.0f); p->endChangeGesture();
+            message(proc.value(P_QUALITY) > 0.5f ? "QUALITY HIGH" : "QUALITY ECO");
+            return;
+        }
         default: message("-"); return;
         }
     }
@@ -679,7 +717,8 @@ void Panel::updateDisplay()
         l2 = n.substring(0, 19 - v.length()).paddedRight(' ', 20 - v.length()) + v;
     } else {
         int r = proc.running.load();
-        juce::String bpm = juce::String((int)std::lround(proc.bpm.load())) + (r ? "\x02" : " ");
+        int sm = (int)std::lround(proc.value(P_SEQ_MODE));
+        juce::String bpm = juce::String(sm == SM_DAW ? "DAW " : sm == SM_FREE ? "FREE " : "TRIG ") + juce::String((int)std::lround(proc.bpm.load())) + (r ? "\x02" : " ");
         auto pn = patternName(proc.pattern.load());
         if (proc.nextPattern.load() >= 0) pn = pn.substring(0, 3) + ">" + patternName(proc.nextPattern.load()).substring(0, 3);
         l2 = pn.substring(0, 19 - bpm.length()).paddedRight(' ', 20 - bpm.length()) + bpm;
@@ -908,7 +947,15 @@ FbEditor::FbEditor(FbProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 {
     /* the size: the project's (or, in a new instance, the last one used); read before the limits below, which resize
        the editor on their own */
-    const float s = juce::jlimit(0.35f, 1.5f, proc.uiScale.load());
+    /* (never set: as large as the screen comfortably allows, at most the panel's own size) */
+    float s = proc.uiScale.load();
+    if (s <= 0.0f) {
+        auto area = juce::Rectangle<int>(0, 0, 1920, 1080);
+        if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+            area = d->userArea;
+        s = juce::jmin((float)(area.getWidth() - 40) / (float)fb_ui::Panel::W, (float)(area.getHeight() - 90) / (float)fb_ui::Panel::H, 1.0f);
+    }
+    s = juce::jlimit(0.35f, 1.5f, s);
     addAndMakeVisible(panel);
     zoom.setSections(panel.zoomSections());
     setResizable(true, true);

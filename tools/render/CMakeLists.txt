@@ -19,7 +19,7 @@ set(FB_SOURCES ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/A
     ${R}/dsp/franzbaer.c ${R}/dsp/params.c ${R}/dsp/params_data.c ${R}/dsp/presets.c)
 juce_add_binary_data(FBRenderData SOURCES ${R}/fonts/DejaVuSansMono.ttf ${R}/fonts/DejaVuSansMono-Bold.ttf)
 set(FB_DEFS
-    JucePlugin_Name="MF FRANZBAER" JucePlugin_IsSynth=1 JucePlugin_WantsMidiInput=1 JucePlugin_ProducesMidiOutput=0
+    JucePlugin_Name="MF FRANZBAER" JucePlugin_IsSynth=1 JucePlugin_WantsMidiInput=1 JucePlugin_ProducesMidiOutput=1
     JucePlugin_IsMidiEffect=0 JucePlugin_EditorRequiresKeyboardFocus=0
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_ALSA=0 JUCE_JACK=0 JUCE_DISPLAY_SPLASH_SCREEN=0 JUCE_REPORT_APP_USAGE=0
     JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XSHM=0 JUCE_USE_XRENDER=0 JUCE_USE_XCURSOR=0
