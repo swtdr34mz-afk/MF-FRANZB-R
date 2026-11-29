@@ -60,6 +60,36 @@ int main()
         }
         check(bdPk > 0.1f && mainPk < 1e-4f, "the kick on its own out, not on the main one");
     }
+    {
+        /* the MIDI out: a pad goes out as its General MIDI note on channel 10, and ends; the sequencer's steps too */
+        FbProcessor proc;
+        proc.prepareToPlay(48000.0, 512);
+        juce::AudioBuffer<float> buf(proc.getTotalNumOutputChannels(), 512);
+        juce::MidiBuffer midi;
+        proc.pad(I_SD, 1.0f);
+        buf.clear(); proc.processBlock(buf, midi);
+        bool on = false;
+        for (const auto m : midi) if (m.getMessage().isNoteOn() && m.getMessage().getNoteNumber() == 38 && m.getMessage().getChannel() == 10) on = true;
+        bool off = false;
+        for (int b = 0; b < 8 && !off; b++) {
+            midi.clear(); buf.clear(); proc.processBlock(buf, midi);
+            for (const auto m : midi) if (m.getMessage().isNoteOff() && m.getMessage().getNoteNumber() == 38) off = true;
+        }
+        check(on && off, "the MIDI out: a pad as note 38 on channel 10, and its end");
+        midi.clear();
+        midi.addEvent(juce::MidiMessage::noteOn(10, 36, (juce::uint8)100), 0);
+        buf.clear(); proc.processBlock(buf, midi);
+        bool echo = false;
+        for (const auto m : midi) if (m.getMessage().isNoteOn()) echo = true;
+        check(!echo, "the MIDI in is not sent back out");
+        proc.runRequest.store(1);
+        int notes = 0;
+        for (int b = 0; b < 200; b++) {
+            midi.clear(); buf.clear(); proc.processBlock(buf, midi);
+            for (const auto m : midi) if (m.getMessage().isNoteOn()) notes++;
+        }
+        check(notes > 10, "the MIDI out: the sequencer's pattern as notes");
+    }
     std::printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;
 }

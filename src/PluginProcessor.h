@@ -26,7 +26,7 @@ public:
 
     const juce::String getName() const override { return "MF FRANZBAER"; }
     bool acceptsMidi() const override { return true; }
-    bool producesMidi() const override { return false; }
+    bool producesMidi() const override { return true; }
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 4.0; }
 
@@ -59,7 +59,7 @@ public:
     std::atomic<int> runRequest{-1}, patternRequest{-1}, fillRequest{0}, panicRequest{0};
     std::atomic<int> recordOn{0};
     std::atomic<juce::uint32> muteMask{0};
-    std::atomic<float> uiScale{0.62f};       /* the window's size (the panel's scale), saved with the project */
+    std::atomic<float> uiScale{-1.0f};       /* the window's size (the panel's scale), saved with the project; -1: never set */
     static float lastScale();
     static void rememberScale(float s);
     /* the panel's own state, kept while the window is closed and with the project */
@@ -83,6 +83,11 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     static BusesProperties buses();
     void handleMidi(const juce::MidiMessage &m);
+    void hitsToMidi(juce::MidiBuffer &out, int at, int n);     /* the hits just rendered, as notes on channel 10 */
+    struct NoteOff { int note; juce::int64 due; };
+    std::vector<NoteOff> noteOffs;
+    juce::int64 sampleClock = 0;
+    double rate = 44100.0;
     void sendParams(bool all);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FbProcessor)

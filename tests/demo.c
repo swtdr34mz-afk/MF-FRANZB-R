@@ -150,7 +150,7 @@ int main(void)
     fb_select_pattern(e, 41);
     fb_set_record(e, 1);
     run(e, L, R, (int)(st * 4.1f), 120.0f, 0.0);     /* just after step 4 */
-    fb_play_hit(e, I_CP, 0.9f);
+    fb_play_hit(e, I_CP, 0.9f, 0);
     run(e, L, R, (int)(st * 3.0f), 120.0f, 4.1 * 0.25);
     fb_set_record(e, 0);
     CHECK(pats[41].steps[4][I_CP] == (ST_ON | ST_ACC), "REC: the clap written on step 5, accented (%d)", pats[41].steps[4][I_CP]);
@@ -174,6 +174,53 @@ int main(void)
     CHECK(fb_pattern(e) == 0 && fb_next_pattern(e) == 3, "a pattern chosen while running: queued");
     run(e, L, R, (int)(st * 12), 120.0f, 5 * 0.25);
     CHECK(fb_pattern(e) == 3, "... and playing from the next bar (%d)", fb_pattern(e));
+
+    /* the MIDI out: the sequencer's hits as notes, each on its sample; the pads too, the MIDI in not */
+    printf("-- MIDI out and the modes\n");
+    fb_transport(e, 0, 0, 0);
+    fb_factory_patterns(pats);
+    kit(e, 0);
+    fb_all_off(e);
+    fb_select_pattern(e, 0);                         /* TECHNO: BD1 on every quarter */
+    {
+        fb_event_t ev[256];
+        while (fb_take_events(e, ev, 256) > 0) {}       /* (what the tests before played) */
+        int kicks = 0, firstAt = -1, secondAt = -1, total = 0;
+        for (int b = 0; b < 2 * SR / 256; b++) {
+            fb_transport(e, 120.0f, (double)b * 256 / SR * 2.0, 1);
+            fb_render(e, L, R, 0, 0, 256);
+            int n = fb_take_events(e, ev, 256);
+            total += n;
+            for (int i = 0; i < n; i++) if (ev[i].inst == I_BD1) { int at = b * 256 + ev[i].offset; if (kicks == 0) firstAt = at; if (kicks == 1) secondAt = at; kicks++; }
+        }
+        CHECK(kicks == 4 && firstAt == 0 && abs(secondAt - SR / 2) <= 1, "MIDI out: 4 kicks in 2 s, on their samples (%d, %d %d), %d notes in all", kicks, firstAt, secondAt, total);
+        fb_play_hit(e, I_CB, 0.7f, 1);
+        fb_play_hit(e, I_SD, 0.7f, 0);
+        int n = fb_take_events(e, ev, 256);
+        CHECK(n == 1 && ev[0].inst == I_CB && fabsf(ev[0].velocity - 0.7f) < 0.01f, "MIDI out: a pad goes out, a note from the MIDI in does not (%d)", n);
+        CHECK(FB_GM_NOTE[I_BD1] == 36 && FB_GM_NOTE[I_SD] == 38 && FB_GM_NOTE[I_HH] == 42, "the General MIDI notes");
+    }
+    /* TRIGGER: the DAW plays, the sequencer does not */
+    fb_param(e, P_SEQ_MODE, SM_TRIGGER);
+    fb_all_off(e);
+    run(e, L, R, SR, 120.0f, 8.0);
+    CHECK(peak(L, SR) < 1e-4f && fb_running(e) == 0, "TRIGGER: silent while the DAW plays (%.5f)", peak(L, SR));
+    fb_play_hit(e, I_BD1, 1.0f, 0);
+    run(e, L, R, SR / 4, 120.0f, 10.0);
+    CHECK(peak(L, SR / 4) > 0.1f, "TRIGGER: a note plays the kick");
+    fb_run(e, 1);
+    CHECK(fb_running(e) == 0, "TRIGGER: PLAY does not start it");
+    /* FREE RUN: its own clock, the DAW's transport ignored */
+    fb_param(e, P_SEQ_MODE, SM_FREE);
+    fb_param(e, P_TEMPO, (100.0f - 40.0f) / 210.0f);
+    fb_transport(e, 150.0f, 3.3, 1);
+    CHECK(fb_running(e) == 0, "FREE RUN: the DAW playing does not start it");
+    fb_run(e, 1);
+    fb_transport(e, 150.0f, 3.3, 1);
+    CHECK(fb_running(e) == 1 && fabsf(fb_bpm(e) - 100.0f) < 0.5f, "FREE RUN: PLAY runs it at its own tempo (%.0f BPM)", fb_bpm(e));
+    fb_run(e, 0);
+    fb_param(e, P_SEQ_MODE, SM_DAW);
+    fb_transport(e, 0, 0, 0);
 
     /* every kit with every pattern: finite, not too loud; the demo WAVs */
     printf("-- the kits\n");

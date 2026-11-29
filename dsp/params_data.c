@@ -6,9 +6,11 @@
 const char *const FB_INST_NAME[FB_NINST] = { "BD1", "BD2", "SD", "RS", "CY", "OH", "HH", "CL", "CP", "LTC", "MTC", "HTC", "CB", "MA" };
 const int FB_INST_GROUP[FB_NINST] = { 0, 0, 1, 1, 2, 2, 2, 5, 3, 4, 4, 4, 5, 5 };
 const char *const FB_GROUP_NAME[FB_NGROUP] = { "BD", "SD/RS", "HH/CY", "CP", "TO/CO", "CB/CL" };
+const int FB_GM_NOTE[FB_NINST] = { 36, 35, 38, 37, 49, 46, 42, 75, 39, 45, 47, 50, 56, 70 };
 
 static const char *const C_TC[] = { "TOM", "CONGA" };
 static const char *const C_Q[] = { "ECO", "HIGH" };
+static const char *const C_SM[] = { "DAW SYNC", "FREE RUN", "TRIGGER" };
 
 #define K(n, d) { n, PK_KNOB, 0, d, 0 }
 #define B(n, d) { n, PK_BIPOLAR, 0, d, 0 }
@@ -31,4 +33,5 @@ const fb_param_t FB_PARAMS[FB_NPARAM] = {
     PN("BD1", 0.0f), PN("BD2", 0.0f), PN("SD", 0.0f), PN("RS", 0.18f), PN("CY", 0.30f), PN("OH", -0.22f), PN("HH", -0.22f),
     PN("CL", 0.35f), PN("CP", 0.05f), PN("LTC", -0.35f), PN("MTC", 0.0f), PN("HTC", 0.35f), PN("CB", -0.30f), PN("MA", 0.40f),
     K("ACCENT", 0.50f), K("SHUFFLE", 0.0f), K("DRIVE", 0.25f), K("VOLUME", 0.70f), C("QUALITY", C_Q, Q_HIGH),
+    C("SEQ MODE", C_SM, SM_DAW), { "MIDI OUT", PK_SWITCH, 0, 1.0f, 0 },
 };

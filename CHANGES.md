@@ -4,6 +4,14 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.2.0
+- New: record the drums straight into your DAW. MIDI OUT sends every hit of the sequencer, the pads and the instrument buttons as General MIDI drum notes on channel 10 (BD1 36, SD 38, HH 42 ...), accents as louder notes - route the plugin's MIDI out to a MIDI track and record your patterns or your finger drumming as notes.
+- New: the sequencer's mode (the SYNC button, or Shift + MTC "Sync"): DAW SYNC runs with the DAW, FREE RUN only on its own clock (Play), TRIGGER switches the sequencer off - the sounds are played only by MIDI notes from the DAW, the pads and the instrument buttons.
+- A click on the display opens all kits as a menu.
+- The window opens as large as your screen allows the first time, and keeps its size after that.
+- The downloads carry their version in the file name (FRANZBAER-0.2.0-Windows.zip), and the DAW shows the plugin's version.
+- QUALITY (the oscillators' band-limiting) moved to Shift + MA "Setup", MIDI OUT on/off is Shift + HH "Dump".
+
 ## 0.1.0
 - First version: an analogue-modelled drum computer in the spirit of the MFB Tanzbär with 14 instruments - BD1 (Attack, Decay, Pitch, Tune, Noise, Filter), BD2, SD with two tuned oscillators and snares, RS, CY, OH, HH, CL, CP, three toms that switch to congas, CB and MA - plus the hidden CV3 sounds (BD Dist, SD Pitch, RS/CY/OH/HH/CB Tune, CP Trig, TT Noise, MA Decay).
 - The sequencer: 64 patterns (4 banks), 16 or 32 steps (A/B), accents, flams, rolls of 2, 3 or 4, shuffle, fill, live recording, pattern changes at the end of the bar; follows the DAW or runs on its own (Play, Data/Tempo).

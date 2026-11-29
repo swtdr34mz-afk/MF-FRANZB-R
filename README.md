@@ -44,13 +44,14 @@ Wie am Original: oben die Instrumente, links und rechts die Funktionstasten, unt
 - **Select:** die Step-Tasten 3–16 wählen das Instrument, ohne es zu spielen.
 - **Master:** Mute-Modus – die Instrument-Tasten schalten ihre Instrumente stumm (LED aus = stumm).
 - **Shift**, dann eine Step-Taste: **CV1 Step Length** (danach die letzte Step-Taste antippen), **BD1 AB On/Off**
-  (16 ↔ 32 Steps), **BD2 St Patt** (Pattern kopieren), **SD Cl Patt** (Pattern löschen), **RS Set A** (einfügen).
+  (16 ↔ 32 Steps), **BD2 St Patt** (Pattern kopieren), **SD Cl Patt** (Pattern löschen), **RS Set A** (einfügen),
+  **HH Dump** (MIDI OUT an/aus), **MTC Sync** (Sequencer-Modus), **MA Setup** (Qualität ECO/HIGH).
   Shift + Instrument-Taste: stumm/an.
 - **Tom-LEDs** (zwischen den Tom-Reglern): Klick schaltet zwischen Tom und Conga (LED an = Conga).
 - **EDIT-Feld unten:** MIXER (Pan und Lautstärke je Instrument), SOUND · CV3 (die versteckten Klangregler der
   CV3-Liste: BD-Verzerrung, SD-Pitch, RS-, CY-, OH-, HH-, CB-Stimmung, Anzahl der Clap-Schläge, Tom-Rauschen,
   Maracas-Länge), MASTER (Accent, Shuffle, Drive, Volume, Pegel-LEDs), KIT · PATTERN (Display, Kits blättern,
-  SAVE, HQ = bandbegrenzte Oszillatoren, Bank A–D).
+  SAVE, SYNC, Bank A–D; ein Klick aufs Display zeigt alle Kits).
 - **Einzelausgänge:** in der DAW die Ausgänge BD, SD/RS, HH/CY, CP, TO/CO, CB/CL einschalten – das Instrument geht
   dann dorthin (mit Pan und Pegel, ohne Drive/Volume) statt auf den Hauptausgang.
 - **Fenstergröße:** an der Ecke ziehen; sie wird mit dem Projekt gespeichert. Ein Klick auf einen Sektionsnamen
@@ -58,9 +59,20 @@ Wie am Original: oben die Instrumente, links und rechts die Funktionstasten, unt
 - **SAVE** speichert das Kit unter einem Namen (`Dokumente/MF FRANZBAER/Kits`, eine `.fbk` je Kit). Die Pattern
   werden mit dem Projekt gespeichert.
 
+## In die DAW aufnehmen
+
+- **SYNC** (unten rechts, oder Shift + MTC „Sync“) schaltet den Sequencer um: **DAW SYNC** (LED an) läuft mit der DAW,
+  **FREE RUN** (LED blinkt) nur mit eigenem Takt über Play, **TRIGGER** (LED aus) schaltet ihn ab – die Sounds werden
+  dann nur von MIDI-Noten aus der DAW, den Pads (Sound-Modus) und den Instrument-Tasten gespielt.
+- **MIDI OUT** (an ab Werk, Shift + HH „Dump“ schaltet um): jeder Schlag des Sequencers, der Pads und der
+  Instrument-Tasten geht als General-MIDI-Note auf Kanal 10 hinaus, Akzente lauter. In der DAW eine MIDI-Spur anlegen,
+  deren Eingang der MIDI-Ausgang von MF FRANZBAER ist, aufnehmen – so landen Pattern und Fingerdrumming als Noten in
+  der Spur. Noten, die aus der DAW kommen, werden nicht zurückgeschickt.
+- Audio aufnehmen geht wie bei jedem Instrument; mit den Einzelausgängen auch jedes Instrument auf eine eigene Spur.
+
 ## MIDI
 
-General-MIDI-Noten: BD1 36 (C1) · BD2 35 · SD 38/40 · RS 37 · CP 39 · HH 42/44 · OH 46 · LTC 41/43/45/64 ·
+General-MIDI-Noten (eingehend und ausgehend): BD1 36 (C1) · BD2 35 · SD 38/40 · RS 37 · CP 39 · HH 42/44 · OH 46 · LTC 41/43/45/64 ·
 MTC 47/48/63 · HTC 50/62 · CY 49/51/52/55/57/59 · CB 56 · CL 75 · MA 69/70/82. Velocity über 110 spielt einen Akzent.
 
 ## The engine

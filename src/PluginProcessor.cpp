@@ -71,8 +71,9 @@ juce::File FbProcessor::userFolder()
 float FbProcessor::lastScale()
 {
     if (auto xml = juce::XmlDocument::parse(settingsFile()))
-        return (float)juce::jlimit(0.35, 1.5, xml->getDoubleAttribute("uiScale", 0.62));
-    return 0.62f;
+        if (xml->hasAttribute("uiScale"))
+            return (float)juce::jlimit(0.35, 1.5, xml->getDoubleAttribute("uiScale"));
+    return -1.0f;                        /* (never set: the editor opens as large as the screen allows) */
 }
 void FbProcessor::rememberScale(float s)
 {
@@ -97,6 +98,9 @@ bool FbProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
 void FbProcessor::prepareToPlay(double sampleRate, int)
 {
     fb_set_rate(engine, (float)sampleRate);
+    rate = sampleRate > 0 ? sampleRate : 44100.0;
+    noteOffs.clear();
+    noteOffs.reserve(256);
     for (int i = 0; i < FB_NPARAM; i++) sent[i] = -100.0f;
     sendParams(true);
 }
@@ -136,7 +140,7 @@ void FbProcessor::handleMidi(const juce::MidiMessage &m)
 {
     if (m.isNoteOn()) {
         int i = noteToInst(m.getNoteNumber());
-        if (i >= 0) fb_play_hit(engine, i, m.getFloatVelocity());
+        if (i >= 0) fb_play_hit(engine, i, m.getFloatVelocity(), 0);     /* (not echoed: no loop back to the DAW) */
     } else if (m.isController()) {
         int cc = m.getControllerNumber();
         if (cc == 120 || cc == 123) fb_all_off(engine);
@@ -183,8 +187,8 @@ void FbProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     {
         int s1, n1, s2, n2;
         padFifo.prepareToRead(padFifo.getNumReady(), s1, n1, s2, n2);
-        for (int k = 0; k < n1; k++) fb_play_hit(engine, padQueue[(size_t)(s1 + k)].first, padQueue[(size_t)(s1 + k)].second);
-        for (int k = 0; k < n2; k++) fb_play_hit(engine, padQueue[(size_t)(s2 + k)].first, padQueue[(size_t)(s2 + k)].second);
+        for (int k = 0; k < n1; k++) fb_play_hit(engine, padQueue[(size_t)(s1 + k)].first, padQueue[(size_t)(s1 + k)].second, 1);
+        for (int k = 0; k < n2; k++) fb_play_hit(engine, padQueue[(size_t)(s2 + k)].first, padQueue[(size_t)(s2 + k)].second, 1);
         padFifo.finishedRead(n1 + n2);
     }
 
@@ -204,7 +208,9 @@ void FbProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
         auxL[g] = ab.getWritePointer(0);
         auxR[g] = ab.getWritePointer(1);
     }
-    /* MIDI at its sample */
+    /* MIDI at its sample; the hits out as notes (the pads' at the block's start) */
+    juce::MidiBuffer out;
+    hitsToMidi(out, 0, n);
     int pos = 0;
     for (const auto meta : midi) {
         int at = juce::jlimit(0, n, meta.samplePosition);
@@ -212,6 +218,7 @@ void FbProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
             float *al[FB_NGROUP], *ar[FB_NGROUP];
             for (int g = 0; g < FB_NGROUP; g++) { al[g] = auxL[g] ? auxL[g] + pos : nullptr; ar[g] = auxR[g] ? auxR[g] + pos : nullptr; }
             fb_render(engine, l + pos, r + pos, al, ar, at - pos);
+            hitsToMidi(out, pos, n);
             pos = at;
         }
         handleMidi(meta.getMessage());
@@ -220,8 +227,17 @@ void FbProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
         float *al[FB_NGROUP], *ar[FB_NGROUP];
         for (int g = 0; g < FB_NGROUP; g++) { al[g] = auxL[g] ? auxL[g] + pos : nullptr; ar[g] = auxR[g] ? auxR[g] + pos : nullptr; }
         fb_render(engine, l + pos, r + pos, al, ar, n - pos);
+        hitsToMidi(out, pos, n);
     }
-    midi.clear();
+    /* the notes' ends (40 ms after each start; one may fall in a later block) */
+    for (auto it = noteOffs.begin(); it != noteOffs.end();) {
+        if (it->due < sampleClock + n) {
+            out.addEvent(juce::MidiMessage::noteOff(10, it->note), (int)juce::jlimit<juce::int64>(0, n - 1, it->due - sampleClock));
+            it = noteOffs.erase(it);
+        } else ++it;
+    }
+    sampleClock += n;
+    midi.swapWith(out);
 
     step.store(fb_step(engine));
     pattern.store(fb_pattern(engine));
@@ -231,6 +247,21 @@ void FbProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     bpm.store(fb_bpm(engine));
     meter.store(fb_meter(engine));
     for (int i = 0; i < FB_NINST; i++) hits[i].store(fb_hits(engine, i));
+}
+
+void FbProcessor::hitsToMidi(juce::MidiBuffer &out, int at, int n)
+{
+    fb_event_t ev[128];
+    int k = fb_take_events(engine, ev, 128);
+    if (raw[(size_t)P_MIDI_OUT]->load() < 0.5f) return;
+    for (int i = 0; i < k; i++) {
+        int note = FB_GM_NOTE[ev[i].inst];
+        int s = juce::jlimit(0, juce::jmax(0, n - 1), at + ev[i].offset);
+        for (auto it = noteOffs.begin(); it != noteOffs.end(); ++it)      /* (the same note still on: end it first) */
+            if (it->note == note) { out.addEvent(juce::MidiMessage::noteOff(10, note), s); noteOffs.erase(it); break; }
+        out.addEvent(juce::MidiMessage::noteOn(10, note, (juce::uint8)juce::jlimit(1, 127, (int)std::lround(ev[i].velocity * 127.0f))), s);
+        noteOffs.push_back({ note, sampleClock + s + (juce::int64)(0.04 * rate) });
+    }
 }
 
 /* -------------------------------------------------------------------------------- programs --- */
@@ -322,7 +353,10 @@ void FbProcessor::setStateInformation(const void *data, int size)
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
     program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 0));
-    uiScale.store((float)juce::jlimit(0.35, 1.5, xml->getDoubleAttribute("uiScale", (double)lastScale())));
+    {
+        double v = xml->getDoubleAttribute("uiScale", (double)lastScale());
+        uiScale.store(v > 0.0 ? (float)juce::jlimit(0.35, 1.5, v) : -1.0f);   /* (-1: never set) */
+    }
     selected.store(juce::jlimit(0, FB_NINST - 1, xml->getIntAttribute("selected", 0)));
     bank.store(juce::jlimit(0, 3, xml->getIntAttribute("bank", 0)));
     partB.store(xml->getIntAttribute("partB", 0) ? 1 : 0);

@@ -117,7 +117,9 @@ class Display : public juce::Component
 {
 public:
     void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override { if (onClick) onClick(); }
     juce::String line1, line2;
+    std::function<void()> onClick;            /* (the kits as a menu) */
 };
 
 /* a column of LEDs: the main out's level */
@@ -141,6 +143,9 @@ public:
     void touched(int index);
     void message(const juce::String &m);
     void refresh() { timerCallback(); }       /* (the LEDs and the display now, not at the next tick) */
+    /* the panel's clock (ms): the system's, or one set from outside (a film of the panel, frame by frame) */
+    static std::function<juce::uint32()> clock;
+    static juce::uint32 now() { return clock ? clock() : juce::Time::getMillisecondCounter(); }
     FbProcessor &proc;
     static constexpr int W = 1876, H = 1150, CHEEK = 110, HW_H = 880;
     std::vector<szoom::Section> zoomSections() const;

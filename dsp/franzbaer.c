@@ -11,6 +11,7 @@
 #define TWO_PI 6.28318530717959f
 #define CHUNK 512
 #define NPEND 96
+#define NEV 512
 
 /* ------------------------------------------------------------------------------------- tools --- */
 typedef struct { float g, k, a1, a2, a3, ic1, ic2; } svf_t;
@@ -100,6 +101,8 @@ struct fb_s {
     uint32_t hits[FB_NINST];
     pend_t pend[NPEND];
     int npend;
+    fb_event_t ev[NEV];            /* (the hits for the MIDI out) */
+    int nev, evBase, evPos;
     /* out */
     float mixL[CHUNK], mixR[CHUNK];
     float gL[FB_NGROUP][CHUNK], gR[FB_NGROUP][CHUNK];
@@ -485,6 +488,21 @@ static void pend_add(fb_t *e, int inst, int delay, float gain, float acc)
     p->inst = inst; p->delay = delay; p->gain = gain; p->acc = acc;
 }
 
+/* a hit for the MIDI out, at the sample being rendered */
+static void emit(fb_t *e, int inst, float gain)
+{
+    if (e->nev >= NEV) return;
+    fb_event_t *v = &e->ev[e->nev++];
+    v->offset = e->evPos; v->inst = inst; v->velocity = clampf(gain, 0.05f, 1.0f);
+}
+int fb_take_events(fb_t *e, fb_event_t *out, int max)
+{
+    int n = e->nev < max ? e->nev : max;
+    memcpy(out, e->ev, sizeof(fb_event_t) * (size_t)n);
+    e->nev = 0;
+    return n;
+}
+
 /* the step k plays */
 static void fire_step(fb_t *e, long long k, float spq)
 {
@@ -512,6 +530,7 @@ static void fire_step(fb_t *e, long long k, float spq)
         int a = (s & ST_ACC) != 0;
         float gain = a ? 1.0f : 1.0f - 0.42f * acc, ac = a ? acc : 0.0f;
         int roll = (s & ST_ROLL_MASK) >> ST_ROLL_SHIFT;
+        emit(e, i, roll == RL_FLAM ? gain * 0.5f : gain);
         if (roll == RL_FLAM) {
             hit(e, i, gain * 0.5f, 0);
             pend_add(e, i, (int)(0.019f * e->sr), gain, ac);
@@ -525,6 +544,13 @@ static void fire_step(fb_t *e, long long k, float spq)
 
 void fb_transport(fb_t *e, float bpm, double ppq, int playing)
 {
+    int mode = (int)lroundf(e->p[P_SEQ_MODE]);
+    if (mode == SM_TRIGGER) {                           /* the sequencer off: the notes and the pads only */
+        e->hostPlaying = 0; e->runFlag = 0; e->running = 0; e->stepIdx = -1; e->npend = 0;
+        e->bpm = playing && bpm > 1.0f ? bpm : fb_tempo_bpm(e->p[P_TEMPO]);
+        return;
+    }
+    if (mode == SM_FREE) playing = 0;                   /* (its own clock only: the DAW's transport ignored) */
     if (playing && bpm > 1.0f) {
         e->hostBpm = bpm;
         if (!e->hostPlaying || ppq < e->ppq - 0.02 || ppq > e->ppq + 0.3) {   /* a start or a jump */
@@ -543,6 +569,7 @@ void fb_transport(fb_t *e, float bpm, double ppq, int playing)
 }
 void fb_run(fb_t *e, int on)
 {
+    if (lroundf(e->p[P_SEQ_MODE]) == SM_TRIGGER) on = 0;
     if (on && !e->runFlag && !e->hostPlaying) {
         e->ppq = 0; e->nextStep = 0; e->patStart = 0; e->npend = 0;
         if (e->next >= 0) { e->cur = e->next; e->next = -1; }
@@ -576,10 +603,11 @@ int fb_mute(const fb_t *e, int i) { return i >= 0 && i < FB_NINST ? e->mute[i] :
 uint32_t fb_hits(const fb_t *e, int i) { return i >= 0 && i < FB_NINST ? e->hits[i] : 0; }
 float fb_meter(const fb_t *e) { return e->meter; }
 
-void fb_play_hit(fb_t *e, int inst, float vel)
+void fb_play_hit(fb_t *e, int inst, float vel, int echo)
 {
     if (inst < 0 || inst >= FB_NINST) return;
     vel = clampf(vel, 0, 1);
+    if (echo) { e->evPos = 0; emit(e, inst, vel); }
     float acc = e->p[P_ACCENT];
     float a = vel > 0.86f ? acc * clampf((vel - 0.86f) * 7.0f + 0.3f, 0, 1) : 0.0f;
     hit(e, inst, 0.22f + 0.78f * vel, a);
@@ -633,15 +661,18 @@ static void render_chunk(fb_t *e, int n)
             if (e->running) e->ppq += (double)seg / (double)spq;
             for (int p = 0; p < e->npend; p++) e->pend[p].delay -= seg;
         }
+        if (i >= n) break;                              /* (a hit due right at the end: the next chunk's first sample) */
         for (int p = 0; p < e->npend;) {
             if (e->pend[p].delay <= 0) {
+                e->evPos = e->evBase + i;
+                emit(e, e->pend[p].inst, e->pend[p].gain);
                 hit(e, e->pend[p].inst, e->pend[p].gain, e->pend[p].acc);
                 e->pend[p] = e->pend[--e->npend];
             } else p++;
         }
         if (e->running) {
             double off = (step_time(e, e->nextStep) - e->ppq) * (double)spq;
-            if ((long long)floor(off + 0.5) <= 0) { fire_step(e, e->nextStep, spq); e->nextStep++; }
+            if ((long long)floor(off + 0.5) <= 0) { e->evPos = e->evBase + i; fire_step(e, e->nextStep, spq); e->nextStep++; }
         }
     }
     if (i < n) render_voices(e, i, n - i);
@@ -666,6 +697,7 @@ void fb_render(fb_t *e, float *mainL, float *mainR, float *const *auxL, float *c
     int done = 0;
     while (done < n) {
         int c = n - done > CHUNK ? CHUNK : n - done;
+        e->evBase = done;
         render_chunk(e, c);
         memset(e->mixL, 0, sizeof(float) * (size_t)c);
         memset(e->mixR, 0, sizeof(float) * (size_t)c);
