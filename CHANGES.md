@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.2.1
+- Larger print on the panel and in the CV3 list, easier to read (users found it too small).
+
 ## 0.2.0
 - New: record the drums straight into your DAW. MIDI OUT sends every hit of the sequencer, the pads and the instrument buttons as General MIDI drum notes on channel 10 (BD1 36, SD 38, HH 42 ...), accents as louder notes - route the plugin's MIDI out to a MIDI track and record your patterns or your finger drumming as notes.
 - New: the sequencer's mode (the SYNC button, or Shift + MTC "Sync"): DAW SYNC runs with the DAW, FREE RUN only on its own clock (Play), TRIGGER switches the sequencer off - the sounds are played only by MIDI notes from the DAW, the pads and the instrument buttons.

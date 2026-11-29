@@ -394,8 +394,8 @@ void Panel::build()
         print("Tom", PP(941.5f, tr[t] - 6.0f), 12.0f);
     }
     knob(P_TEMPO, K::DATA, PP(1100, R1), nullptr);
-    prints.push_back({ "Data", { PX(1100) - 60, PY(R1) + 54, 120, 17 }, 15.0f, false, juce::Justification::centred });
-    prints.push_back({ "Tempo", { PX(1100) - 60, PY(R1) + 71, 120, 17 }, 15.0f, false, juce::Justification::centred });
+    prints.push_back({ "Data", { PX(1100) - 60, PY(R1) + 52, 120, 17 }, 15.0f, false, juce::Justification::centred });
+    prints.push_back({ "Tempo", { PX(1100) - 60, PY(R1) + 73, 120, 17 }, 15.0f, false, juce::Justification::centred });
 
     /* the boxes (the print's frames; also the section zoom's sections) */
     auto box = [&](const char *n, float x0, float y0, float x1, float y1) {
@@ -819,7 +819,7 @@ void Panel::paintBackground(juce::Graphics &g)
         juce::Rectangle<float> r(PX(1043), PY(648), PX(1098) - PX(1043), PY(775) - PY(648));
         g.setColour(ink(0.85f)); g.drawRect(r, 1.2f);
         const char *l[11] = { "CV3", "BD:Dist", "SD:Pitch", "RS:Tune", "CY:Tune", "OH:Tune", "HH:Tune", "CP:Trig", "TT:Noise", "CB:Tune", "MA:Dec" };
-        g.setFont(F.label(10.6f));
+        g.setFont(F.label(11.6f));
         for (int i = 0; i < 11; i++) {
             g.setColour(ink(0.9f));
             g.drawText(l[i], juce::Rectangle<float>(r.getX() + 4, r.getY() + 2.0f + 18.0f * (float)i, r.getWidth() - 6, 16), juce::Justification::centredLeft);
@@ -883,10 +883,13 @@ void Panel::paintBackground(juce::Graphics &g)
         g.drawText(b.name, juce::Rectangle<float>(cx - tw * 0.5f - 4, hy - 9, tw + 8, 18), juce::Justification::centred);
     }
     /* all the labels */
+    /* (a size up from the Tanzbär's own print, so it reads at the window's size - users found it too small) */
+    constexpr float PRINT = 1.18f;
     for (auto &p : prints) {
-        g.setFont(p.bold ? F.heavy(p.h) : F.label(p.h));
+        float h = p.h * PRINT;
+        g.setFont(p.bold ? F.heavy(h) : F.label(h));
         g.setColour(ink(0.86f + 0.14f * rnd.nextFloat(), p.r.getY()));
-        g.drawFittedText(p.text, p.r.toNearestInt(), p.j, 1, 0.8f);
+        g.drawFittedText(p.text, p.r.expanded(0.0f, (h - p.h) * 0.5f + 1.0f).toNearestInt(), p.j, 1, 0.8f);
     }
     /* the name */
     {
