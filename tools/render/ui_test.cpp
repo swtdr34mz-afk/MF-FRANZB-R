@@ -1,0 +1,65 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (MF FRANZBAER) */
+/* The window's size kept (closed and opened again, with the project, a new instance), the patterns and the panel's
+ * state saved with the project, the single outs.
+ *   fb_ui_test                                                                                                 */
+#include "../../src/PluginEditor.h"
+#include <cstdio>
+
+static int fails = 0;
+static void check(bool ok, const char *what) { std::printf("  [%s] %s\n", ok ? " ok " : "FAIL", what); if (!ok) fails++; }
+
+int main()
+{
+    juce::ScopedJuceInitialiser_GUI gui;
+    const int W = fb_ui::Panel::W, H = fb_ui::Panel::H;
+    juce::MemoryBlock state;
+    {
+        FbProcessor proc;
+        { FbEditor ed(proc); ed.setSize(W, H); }
+        { FbEditor ed(proc); check(ed.getWidth() == W, "opened again: the size it was left at (100 %)"); }
+        { FbEditor ed(proc); ed.setSize(W * 6 / 10, H * 6 / 10); }
+        proc.patterns()[20].steps[3][I_CB] = ST_ON | ST_ACC;
+        proc.patterns()[20].len = 12;
+        proc.selected.store(I_CP);
+        proc.muteMask.store(1u << I_MA);
+        proc.getStateInformation(state);
+    }
+    {
+        FbProcessor proc;
+        proc.setStateInformation(state.getData(), (int)state.getSize());
+        FbEditor ed(proc);
+        check(std::abs(ed.getWidth() - W * 6 / 10) <= 2, "a project loaded: its size (60 %)");
+        check(proc.patterns()[20].steps[3][I_CB] == (ST_ON | ST_ACC) && proc.patterns()[20].len == 12, "a project loaded: its patterns");
+        check(proc.selected.load() == I_CP && proc.muteMask.load() == (1u << I_MA), "a project loaded: the instrument chosen, the mutes");
+        ed.setSize(W * 9 / 10, H * 9 / 10);
+    }
+    {
+        FbProcessor proc;
+        FbEditor ed(proc);
+        check(std::abs(ed.getWidth() - W * 9 / 10) <= 2, "a new instance: the size last used (90 %)");
+        check(proc.patterns()[0].len == 16 && proc.patterns()[0].steps[0][I_BD1] != 0, "a new instance: the factory patterns");
+    }
+    {
+        /* the single outs: the kick on BD Out only when that bus is on */
+        FbProcessor proc;
+        auto layout = proc.getBusesLayout();
+        layout.outputBuses.getReference(1) = juce::AudioChannelSet::stereo();
+        check(proc.setBusesLayout(layout), "the BD out switched on");
+        proc.prepareToPlay(48000.0, 512);
+        juce::AudioBuffer<float> buf(proc.getTotalNumOutputChannels(), 512);
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(10, 36, (juce::uint8)110), 0);
+        float mainPk = 0, bdPk = 0;
+        for (int b = 0; b < 8; b++) {
+            buf.clear();
+            proc.processBlock(buf, midi);
+            midi.clear();
+            mainPk = std::max(mainPk, buf.getMagnitude(0, 0, 512));
+            bdPk = std::max(bdPk, buf.getMagnitude(2, 0, 512));
+        }
+        check(bdPk > 0.1f && mainPk < 1e-4f, "the kick on its own out, not on the main one");
+    }
+    std::printf(fails ? "%d FAILED\n" : "all ok\n", fails);
+    return fails ? 1 : 0;
+}
