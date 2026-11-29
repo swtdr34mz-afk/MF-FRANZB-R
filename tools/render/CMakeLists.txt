@@ -37,3 +37,10 @@ target_sources(fb_ui_test PRIVATE ui_test.cpp ${FB_SOURCES})
 target_include_directories(fb_ui_test PRIVATE ${R}/dsp ${R}/src)
 target_compile_definitions(fb_ui_test PRIVATE ${FB_DEFS})
 target_link_libraries(fb_ui_test PRIVATE FBRenderData juce::juce_audio_utils juce::juce_recommended_config_flags)
+
+# the sound demo as a film (tools/render/demo.cpp): fb_demo out-dir, then mux frames.mp4 and audio.wav with ffmpeg
+juce_add_console_app(fb_demo PRODUCT_NAME "fb_demo")
+target_sources(fb_demo PRIVATE demo.cpp ${FB_SOURCES})
+target_include_directories(fb_demo PRIVATE ${R}/dsp ${R}/src)
+target_compile_definitions(fb_demo PRIVATE ${FB_DEFS})
+target_link_libraries(fb_demo PRIVATE FBRenderData juce::juce_audio_utils juce::juce_recommended_config_flags)

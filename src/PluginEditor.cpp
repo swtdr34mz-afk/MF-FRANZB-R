@@ -295,8 +295,9 @@ Panel::Panel(FbProcessor &p) : proc(p)
     startTimerHz(30);
 }
 
-void Panel::touched(int i) { lastTouched = i; touchedAt = juce::Time::getMillisecondCounter(); }
-void Panel::message(const juce::String &m) { msg = m; messageAt = juce::Time::getMillisecondCounter(); }
+std::function<juce::uint32()> Panel::clock;
+void Panel::touched(int i) { lastTouched = i; touchedAt = Panel::now(); }
+void Panel::message(const juce::String &m) { msg = m; messageAt = Panel::now(); }
 
 Knob *Panel::knob(int param, Knob::Kind k, P2 c, const char *label, const char *label2)
 {
@@ -355,7 +356,7 @@ void Panel::build()
         if (i < FB_NINST) {
             b->onPress = [this, i](const juce::MouseEvent &) { instPressed(i); };
             b->ledLevel = [this, i] {
-                auto now = juce::Time::getMillisecondCounter();
+                auto now = Panel::now();
                 float flash = now - flashAt[i] < 90 ? 0.45f : 0.0f;
                 if (mode == MUTE) return ((proc.muteMask.load() >> i) & 1u) ? flash * 0.5f : 1.0f;
                 return proc.selected.load() == i ? 1.0f : flash;
@@ -570,7 +571,7 @@ float Panel::stepLed(int i) const
     case SELECT: return i >= 2 && sel == i - 2 ? 1.0f : 0.0f;
     case SOUND: {
         if (i < 2) return 0.0f;
-        auto now = juce::Time::getMillisecondCounter();
+        auto now = Panel::now();
         return now - flashAt[i - 2] < 90 ? 1.0f : (sel == i - 2 ? 0.25f : 0.0f);
     }
     case LENGTH: return idx < pt.len ? (blink ? 1.0f : 0.5f) : 0.0f;
@@ -644,7 +645,7 @@ void Panel::stepPressed(int i, const juce::MouseEvent &e)
         if (i >= 2) { proc.selected.store(i - 2); mode = STEP; message(juce::String("EDIT ") + FB_INST_NAME[i - 2]); }
         return;
     case SOUND:
-        if (i >= 2) { proc.pad(i - 2, e.mods.isShiftDown() ? 1.0f : 0.8f); flashAt[i - 2] = juce::Time::getMillisecondCounter(); }
+        if (i >= 2) { proc.pad(i - 2, e.mods.isShiftDown() ? 1.0f : 0.8f); flashAt[i - 2] = Panel::now(); }
         return;
     case LENGTH:
         pt.len = (uint8_t)(shownStep(i) + 1);
@@ -668,7 +669,7 @@ void Panel::stepPressed(int i, const juce::MouseEvent &e)
 /* ---------------------------------------------------------------------------------- display --- */
 void Panel::updateDisplay()
 {
-    auto now = juce::Time::getMillisecondCounter();
+    auto now = Panel::now();
     int prog = proc.getCurrentProgram();
     juce::String l1 = "KIT " + juce::String(prog + 1).paddedLeft('0', 2) + " " + proc.getProgramName(prog);
     juce::String l2;
@@ -690,7 +691,7 @@ void Panel::updateDisplay()
 void Panel::timerCallback()
 {
     blinkPhase++;
-    auto now = juce::Time::getMillisecondCounter();
+    auto now = Panel::now();
     for (int i = 0; i < FB_NINST; i++) {
         auto h = proc.hits[i].load();
         if (h != lastHits[i]) { lastHits[i] = h; flashAt[i] = now; }
