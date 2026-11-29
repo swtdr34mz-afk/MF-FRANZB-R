@@ -175,7 +175,6 @@ private:
     std::vector<juce::Point<float>> jacks, hot;
     Display display;
     Meter meter{ *this };
-    juce::Image background;
     int lastTouched = -1;
     juce::uint32 touchedAt = 0, messageAt = 0;
     juce::String msg;
