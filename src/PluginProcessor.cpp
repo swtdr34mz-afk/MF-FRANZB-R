@@ -1,0 +1,348 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (MF FRANZBAER) */
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include <cmath>
+
+/* ------------------------------------------------------------------------------- parameters --- */
+juce::String fbValueText(int i, float v)
+{
+    char t[32];
+    fb_value_text(i, v, t, (int)sizeof t);
+    return juce::String(t);
+}
+
+juce::AudioProcessorValueTreeState::ParameterLayout FbProcessor::createLayout()
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+    float def[FB_NPARAM];
+    fb_kit_values(0, def);
+    for (int i = 0; i < FB_NPARAM; i++) {
+        const fb_param_t *d = fb_param_info(i);
+        juce::ParameterID id{ paramId(i), 1 };
+        if (d->kind == PK_CHOICE) {
+            juce::StringArray ch;
+            for (int k = 0; k < d->count; k++) ch.add(d->choice[k]);
+            layout.add(std::make_unique<juce::AudioParameterChoice>(id, d->name, ch, (int)def[i]));
+        } else if (d->kind == PK_SWITCH) {
+            layout.add(std::make_unique<juce::AudioParameterChoice>(id, d->name, juce::StringArray{ "OFF", "ON" }, def[i] > 0.5f ? 1 : 0));
+        } else if (d->kind == PK_BIPOLAR) {
+            layout.add(std::make_unique<juce::AudioParameterFloat>(
+                id, d->name, juce::NormalisableRange<float>(-1.0f, 1.0f), def[i],
+                juce::AudioParameterFloatAttributes().withStringFromValueFunction([i](float v, int) { return fbValueText(i, v); })));
+        } else {
+            layout.add(std::make_unique<juce::AudioParameterFloat>(
+                id, d->name, juce::NormalisableRange<float>(0.0f, 1.0f), def[i],
+                juce::AudioParameterFloatAttributes().withStringFromValueFunction([i](float v, int) { return fbValueText(i, v); })));
+        }
+    }
+    return layout;
+}
+
+juce::AudioProcessor::BusesProperties FbProcessor::buses()
+{
+    auto b = BusesProperties().withOutput("Main", juce::AudioChannelSet::stereo(), true);
+    for (int g = 0; g < FB_NGROUP; g++) b = b.withOutput(juce::String(FB_GROUP_NAME[g]) + " Out", juce::AudioChannelSet::stereo(), false);
+    return b;
+}
+
+FbProcessor::FbProcessor() : AudioProcessor(buses()), apvts(*this, nullptr, "FRANZBAER", createLayout())
+{
+    for (int i = 0; i < FB_NPARAM; i++) {
+        params.push_back(apvts.getParameter(paramId(i)));
+        raw.push_back(apvts.getRawParameterValue(paramId(i)));
+        sent[i] = -100.0f;
+    }
+    for (auto &h : hits) h.store(0);
+    engine = fb_new(44100.0f);
+    fb_factory_patterns(fb_patterns(engine));
+    uiScale.store(lastScale());
+    loadUserKits();
+}
+
+FbProcessor::~FbProcessor() { fb_free(engine); }
+
+/* the size last used, in Documents/MF FRANZBAER/settings.xml: a new instance opens at it */
+static juce::File settingsFile() { return FbProcessor::userFolder().getChildFile("settings.xml"); }
+juce::File FbProcessor::userFolder()
+{
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("MF FRANZBAER");
+}
+float FbProcessor::lastScale()
+{
+    if (auto xml = juce::XmlDocument::parse(settingsFile()))
+        return (float)juce::jlimit(0.35, 1.5, xml->getDoubleAttribute("uiScale", 0.62));
+    return 0.62f;
+}
+void FbProcessor::rememberScale(float s)
+{
+    juce::XmlElement xml("FBSETTINGS");
+    if (auto old = juce::XmlDocument::parse(settingsFile())) xml = *old;
+    xml.setAttribute("uiScale", (double)juce::jlimit(0.35f, 1.5f, s));
+    settingsFile().getParentDirectory().createDirectory();
+    xml.writeTo(settingsFile());
+}
+
+bool FbProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
+{
+    auto main = layouts.getMainOutputChannelSet();
+    if (main != juce::AudioChannelSet::stereo() && main != juce::AudioChannelSet::mono()) return false;
+    for (int b = 1; b < layouts.outputBuses.size(); b++) {
+        auto s = layouts.getChannelSet(false, b);
+        if (!s.isDisabled() && s != juce::AudioChannelSet::stereo()) return false;
+    }
+    return layouts.inputBuses.isEmpty();
+}
+
+void FbProcessor::prepareToPlay(double sampleRate, int)
+{
+    fb_set_rate(engine, (float)sampleRate);
+    for (int i = 0; i < FB_NPARAM; i++) sent[i] = -100.0f;
+    sendParams(true);
+}
+
+void FbProcessor::sendParams(bool all)
+{
+    for (int i = 0; i < FB_NPARAM; i++) {
+        float v = raw[(size_t)i]->load();
+        if (all || v != sent[i]) { fb_param(engine, i, v); sent[i] = v; }
+    }
+}
+
+/* ------------------------------------------------------------------------------------ MIDI --- */
+/* the instruments on the General MIDI drum notes (and the congas on the toms) */
+static int noteToInst(int n)
+{
+    switch (n) {
+    case 36: return I_BD1;
+    case 35: return I_BD2;
+    case 38: case 40: return I_SD;
+    case 37: return I_RS;
+    case 49: case 51: case 52: case 55: case 57: case 59: return I_CY;
+    case 46: return I_OH;
+    case 42: case 44: return I_HH;
+    case 75: return I_CL;
+    case 39: return I_CP;
+    case 41: case 43: case 45: case 64: return I_LTC;
+    case 47: case 48: case 63: return I_MTC;
+    case 50: case 62: return I_HTC;
+    case 56: return I_CB;
+    case 70: case 69: case 82: return I_MA;
+    default: return -1;
+    }
+}
+
+void FbProcessor::handleMidi(const juce::MidiMessage &m)
+{
+    if (m.isNoteOn()) {
+        int i = noteToInst(m.getNoteNumber());
+        if (i >= 0) fb_play_hit(engine, i, m.getFloatVelocity());
+    } else if (m.isController()) {
+        int cc = m.getControllerNumber();
+        if (cc == 120 || cc == 123) fb_all_off(engine);
+    }
+}
+
+void FbProcessor::pad(int inst, float velocity)
+{
+    const juce::ScopedLock sl(padLock);
+    int s1, n1, s2, n2;
+    padFifo.prepareToWrite(1, s1, n1, s2, n2);
+    if (n1 > 0) padQueue[(size_t)s1] = { inst, velocity };
+    else if (n2 > 0) padQueue[(size_t)s2] = { inst, velocity };
+    padFifo.finishedWrite(n1 + n2);
+}
+
+void FbProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    const juce::ScopedTryLock sl(stateLock);
+    const int n = buffer.getNumSamples();
+    if (!sl.isLocked()) { buffer.clear(); return; }
+    sendParams(false);
+    fb_offline(engine, isNonRealtime() ? 1 : 0);
+    {
+        float hb = 0.0f; double ppq = 0.0; bool playing = false;
+        if (auto *ph = getPlayHead())
+            if (auto pos = ph->getPosition()) {
+                if (auto b = pos->getBpm()) hb = (float)*b;
+                if (auto q = pos->getPpqPosition()) ppq = *q;
+                playing = pos->getIsPlaying();
+            }
+        fb_transport(engine, hb, ppq, playing ? 1 : 0);
+    }
+    if (int r = runRequest.exchange(-1); r >= 0) fb_run(engine, r);
+    if (int p = patternRequest.exchange(-1); p >= 0) fb_select_pattern(engine, p);
+    if (fillRequest.exchange(0)) fb_fill(engine);
+    if (panicRequest.exchange(0)) fb_all_off(engine);
+    fb_set_record(engine, recordOn.load());
+    {
+        auto mm = muteMask.load();
+        for (int i = 0; i < FB_NINST; i++) fb_set_mute(engine, i, (int)((mm >> i) & 1u));
+    }
+    {
+        int s1, n1, s2, n2;
+        padFifo.prepareToRead(padFifo.getNumReady(), s1, n1, s2, n2);
+        for (int k = 0; k < n1; k++) fb_play_hit(engine, padQueue[(size_t)(s1 + k)].first, padQueue[(size_t)(s1 + k)].second);
+        for (int k = 0; k < n2; k++) fb_play_hit(engine, padQueue[(size_t)(s2 + k)].first, padQueue[(size_t)(s2 + k)].second);
+        padFifo.finishedRead(n1 + n2);
+    }
+
+    /* the outs: the main one, and each single out the host has switched on */
+    auto mainBus = getBusBuffer(buffer, false, 0);
+    float *l = mainBus.getWritePointer(0);
+    std::vector<float> tmp;
+    float *r = mainBus.getNumChannels() > 1 ? mainBus.getWritePointer(1) : nullptr;
+    if (!r) { tmp.resize((size_t)n); r = tmp.data(); }
+    float *auxL[FB_NGROUP] = {}, *auxR[FB_NGROUP] = {};
+    for (int g = 0; g < FB_NGROUP; g++) {
+        if (g + 1 >= getBusCount(false)) break;
+        auto *bus = getBus(false, g + 1);
+        if (bus == nullptr || !bus->isEnabled()) continue;
+        auto ab = getBusBuffer(buffer, false, g + 1);
+        if (ab.getNumChannels() < 2) continue;
+        auxL[g] = ab.getWritePointer(0);
+        auxR[g] = ab.getWritePointer(1);
+    }
+    /* MIDI at its sample */
+    int pos = 0;
+    for (const auto meta : midi) {
+        int at = juce::jlimit(0, n, meta.samplePosition);
+        if (at > pos) {
+            float *al[FB_NGROUP], *ar[FB_NGROUP];
+            for (int g = 0; g < FB_NGROUP; g++) { al[g] = auxL[g] ? auxL[g] + pos : nullptr; ar[g] = auxR[g] ? auxR[g] + pos : nullptr; }
+            fb_render(engine, l + pos, r + pos, al, ar, at - pos);
+            pos = at;
+        }
+        handleMidi(meta.getMessage());
+    }
+    if (pos < n) {
+        float *al[FB_NGROUP], *ar[FB_NGROUP];
+        for (int g = 0; g < FB_NGROUP; g++) { al[g] = auxL[g] ? auxL[g] + pos : nullptr; ar[g] = auxR[g] ? auxR[g] + pos : nullptr; }
+        fb_render(engine, l + pos, r + pos, al, ar, n - pos);
+    }
+    midi.clear();
+
+    step.store(fb_step(engine));
+    pattern.store(fb_pattern(engine));
+    nextPattern.store(fb_next_pattern(engine));
+    running.store(fb_running(engine));
+    fillArmed.store(fb_fill_armed(engine));
+    bpm.store(fb_bpm(engine));
+    meter.store(fb_meter(engine));
+    for (int i = 0; i < FB_NINST; i++) hits[i].store(fb_hits(engine, i));
+}
+
+/* -------------------------------------------------------------------------------- programs --- */
+void FbProcessor::setCurrentProgram(int index)
+{
+    if (index < 0 || index >= getNumPrograms()) return;
+    program = index;
+    std::vector<float> v((size_t)FB_NPARAM);
+    if (index < FB_NKITS) fb_kit_values(index, v.data());
+    else v = userKits[(size_t)(index - FB_NKITS)].v;
+    for (int i = 0; i < FB_NPARAM; i++) {
+        if (fb_kit_keeps(i)) continue;
+        auto *p = params[(size_t)i];
+        p->setValueNotifyingHost(p->convertTo0to1(v[(size_t)i]));
+    }
+    updateHostDisplay(ChangeDetails().withProgramChanged(true));
+}
+
+const juce::String FbProcessor::getProgramName(int index)
+{
+    if (index >= 0 && index < FB_NKITS) return FB_KITS[index].name;
+    if (index >= FB_NKITS && index < getNumPrograms()) return userKits[(size_t)(index - FB_NKITS)].name;
+    return {};
+}
+
+void FbProcessor::loadUserKits()
+{
+    userKits.clear();
+    auto files = userFolder().getChildFile("Kits").findChildFiles(juce::File::findFiles, false, "*.fbk");
+    files.sort();
+    float def[FB_NPARAM];
+    fb_kit_values(0, def);
+    for (auto &f : files)
+        if (auto xml = juce::XmlDocument::parse(f)) {
+            if (!xml->hasTagName("FBKIT")) continue;
+            UserKit u;
+            u.name = xml->getStringAttribute("name", f.getFileNameWithoutExtension());
+            u.v.resize((size_t)FB_NPARAM);
+            for (int i = 0; i < FB_NPARAM; i++) {
+                float lo = fb_param_info(i)->kind == PK_BIPOLAR ? -1.0f : 0.0f;
+                u.v[(size_t)i] = juce::jlimit(lo, fb_param_max(i), (float)xml->getDoubleAttribute("p" + juce::String(i), def[i]));
+            }
+            userKits.push_back(std::move(u));
+        }
+}
+
+int FbProcessor::saveKit(const juce::String &name)
+{
+    auto clean = name.trim().toUpperCase().substring(0, 16);
+    if (clean.isEmpty()) return -1;
+    juce::XmlElement xml("FBKIT");
+    xml.setAttribute("name", clean);
+    xml.setAttribute("version", 1);
+    for (int i = 0; i < FB_NPARAM; i++) xml.setAttribute("p" + juce::String(i), (double)value(i));
+    auto folder = userFolder().getChildFile("Kits");
+    folder.createDirectory();
+    if (!xml.writeTo(folder.getChildFile(juce::File::createLegalFileName(clean) + ".fbk"))) return -1;
+    loadUserKits();
+    for (size_t i = 0; i < userKits.size(); i++)
+        if (userKits[i].name == clean) {
+            program = FB_NKITS + (int)i;
+            updateHostDisplay(ChangeDetails().withProgramChanged(true));
+            return program;
+        }
+    return -1;
+}
+
+/* ----------------------------------------------------------------------------------- state --- */
+void FbProcessor::getStateInformation(juce::MemoryBlock &dest)
+{
+    auto state = apvts.copyState();
+    std::unique_ptr<juce::XmlElement> xml(state.createXml());
+    xml->setAttribute("program", program);
+    xml->setAttribute("uiScale", (double)uiScale.load());
+    xml->setAttribute("pattern", pattern.load());
+    xml->setAttribute("selected", selected.load());
+    xml->setAttribute("bank", bank.load());
+    xml->setAttribute("partB", partB.load());
+    xml->setAttribute("mutes", (int)muteMask.load());
+    {
+        const juce::ScopedLock sl(stateLock);
+        xml->setAttribute("patterns", juce::Base64::toBase64(fb_patterns(engine), sizeof(fb_pattern_t) * FB_NPAT));
+    }
+    copyXmlToBinary(*xml, dest);
+}
+
+void FbProcessor::setStateInformation(const void *data, int size)
+{
+    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
+    if (!xml || !xml->hasTagName(apvts.state.getType())) return;
+    program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 0));
+    uiScale.store((float)juce::jlimit(0.35, 1.5, xml->getDoubleAttribute("uiScale", (double)lastScale())));
+    selected.store(juce::jlimit(0, FB_NINST - 1, xml->getIntAttribute("selected", 0)));
+    bank.store(juce::jlimit(0, 3, xml->getIntAttribute("bank", 0)));
+    partB.store(xml->getIntAttribute("partB", 0) ? 1 : 0);
+    muteMask.store((juce::uint32)xml->getIntAttribute("mutes", 0));
+    juce::MemoryOutputStream blob;
+    if (juce::Base64::convertFromBase64(blob, xml->getStringAttribute("patterns")) && blob.getDataSize() == sizeof(fb_pattern_t) * FB_NPAT) {
+        const juce::ScopedLock sl(stateLock);
+        std::memcpy(fb_patterns(engine), blob.getData(), blob.getDataSize());
+        auto *p = fb_patterns(engine);
+        for (int i = 0; i < FB_NPAT; i++) p[i].len = (juce::uint8)juce::jlimit(1, FB_STEPS, (int)p[i].len);
+    }
+    {
+        const juce::ScopedLock sl(stateLock);
+        int pt = juce::jlimit(0, FB_NPAT - 1, xml->getIntAttribute("pattern", 0));
+        fb_select_pattern(engine, pt);
+        pattern.store(pt);
+    }
+    apvts.replaceState(juce::ValueTree::fromXml(*xml));
+}
+
+juce::AudioProcessorEditor *FbProcessor::createEditor() { return new FbEditor(*this); }
+
+juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new FbProcessor(); }
