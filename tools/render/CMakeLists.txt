@@ -44,3 +44,10 @@ target_sources(fb_demo PRIVATE demo.cpp ${FB_SOURCES})
 target_include_directories(fb_demo PRIVATE ${R}/dsp ${R}/src)
 target_compile_definitions(fb_demo PRIVATE ${FB_DEFS})
 target_link_libraries(fb_demo PRIVATE FBRenderData juce::juce_audio_utils juce::juce_recommended_config_flags)
+
+# the sound demo as a reel (tools/render/reel.cpp): fb_reel out-dir [v|h]
+juce_add_console_app(fb_reel PRODUCT_NAME "fb_reel")
+target_sources(fb_reel PRIVATE reel.cpp ${FB_SOURCES})
+target_include_directories(fb_reel PRIVATE ${R}/dsp ${R}/src)
+target_compile_definitions(fb_reel PRIVATE ${FB_DEFS})
+target_link_libraries(fb_reel PRIVATE FBRenderData juce::juce_audio_utils juce::juce_recommended_config_flags)
