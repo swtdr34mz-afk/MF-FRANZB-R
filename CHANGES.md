@@ -4,6 +4,10 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.4.0
+New: drag the pattern into your DAW. Under PHONE are two keys, WAV and MIDI: grab one and drop it on a track. WAV is the pattern as you hear it (the kit, the mixer, the mutes and the tempo), exactly one pattern long and seamless when looped; MIDI is its hits as General MIDI drum notes on channel 10, with their accents
+The dragged files are kept in your Music folder under MF FRANZBAER/Drags
+
 ## 0.3.0
 New: PHONE REMOTE. Click PHONE beside the name, switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets PLAY, the pattern, FILL, PANIC, Accent and Shuffle, a mute for every instrument, the 14 mixer faders, Drive / Volume and the kits - nothing to install. Windows may ask once about network access: allow it for private networks.
 New: your own phone page: tap EDIT on the phone to choose what is on it - hide controls, add any other control of the plugin, move and rename them, pick knob, fader or list and make your own tabs. Saved on this computer; DEFAULT brings the original page back.

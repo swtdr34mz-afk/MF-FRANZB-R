@@ -10,6 +10,7 @@
 #include "franzbaer.h"
 #include "presets.h"
 #include "SwtdRemote.h"
+#include "SwtdDrag.h"
 
 class FbProcessor : public juce::AudioProcessor
 {
@@ -70,6 +71,10 @@ public:
     std::atomic<int> step{-1}, pattern{0}, nextPattern{-1}, running{0}, fillArmed{0};
     std::atomic<float> bpm{125.0f}, meter{0.0f};
     std::atomic<juce::uint32> hits[FB_NINST];
+
+    /* the pattern chosen, rendered offline (the kit as it is, the mutes, the tempo) for dragging into the DAW: its
+     * audio and its hits as notes on channel 10 (swtd-drag/). On the message thread. */
+    bool dragTake(swtd::drag::Take &t);
 
     /* the phone remote (swtd-remote/): RUN, the pattern, FILL, the mutes, the mixer and the kits from a phone */
     swtd::remote::Remote remote{ "MF FRANZBAER", juce::Colour(0xffff3b30), this };

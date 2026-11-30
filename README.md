@@ -78,6 +78,13 @@ Mit EDIT auf dem Handy stellst du dir die Seite selbst zusammen: Regler ausblend
   der Spur. Noten, die aus der DAW kommen, werden nicht zurückgeschickt.
 - Audio aufnehmen geht wie bei jedem Instrument; mit den Einzelausgängen auch jedes Instrument auf eine eigene Spur.
 
+## Pattern in die DAW ziehen (WAV / MIDI)
+
+Unter PHONE sitzen zwei Tasten, **WAV** und **MIDI**. Anfassen und auf eine Spur ziehen (oder auf den Schreibtisch):
+WAV ist das gewählte Pattern, wie es gerade klingt (Kit, Mixer, Mutes, Tempo), genau ein Pattern lang und nahtlos
+loopbar; MIDI sind seine Schläge als General-MIDI-Drumnoten auf Kanal 10, mit Akzenten. Jeder Drag ist eine neue
+Datei im Musik-Ordner unter MF FRANZBAER/Drags.
+
 ## MIDI
 
 General-MIDI-Noten (eingehend und ausgehend): BD1 36 (C1) · BD2 35 · SD 38/40 · RS 37 · CP 39 · HH 42/44 · OH 46 · LTC 41/43/45/64 ·

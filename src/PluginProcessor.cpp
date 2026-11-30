@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <cmath>
+#include <cstring>
 
 /* ------------------------------------------------------------------------------- parameters --- */
 juce::String fbValueText(int i, float v)
@@ -190,6 +191,60 @@ void FbProcessor::pad(int inst, float velocity)
     if (n1 > 0) padQueue[(size_t)s1] = { inst, velocity };
     else if (n2 > 0) padQueue[(size_t)s2] = { inst, velocity };
     padFifo.finishedWrite(n1 + n2);
+}
+
+bool FbProcessor::dragTake(swtd::drag::Take &t)
+{
+    t.sampleRate = rate > 8000.0 ? rate : 48000.0;
+    fb_t *e = fb_new((float)t.sampleRate);
+    if (!e) return false;
+    for (int i = 0; i < FB_NPARAM; i++) fb_param(e, i, value(i));
+    fb_param(e, P_SEQ_MODE, (float)SM_DAW);
+    const int pat = juce::jlimit(0, FB_NPAT - 1, pattern.load());
+    {
+        const juce::ScopedLock sl(stateLock);
+        std::memcpy(fb_patterns(e), fb_patterns(engine), sizeof(fb_pattern_t) * FB_NPAT);
+    }
+    fb_select_pattern(e, pat);
+    const juce::uint32 mm = muteMask.load();
+    for (int i = 0; i < FB_NINST; i++) fb_set_mute(e, i, (int)((mm >> i) & 1u));
+    fb_offline(e, 1);
+    /* the tempo: the DAW's (as last seen), or TEMPO's */
+    double tempo = bpm.load();
+    if (tempo < 20.0 || tempo > 400.0) tempo = fb_tempo_bpm(value(P_TEMPO));
+    t.bpm = tempo;
+    const int len = juce::jlimit(1, FB_STEPS, (int)fb_patterns(e)[pat].len);
+    t.beats = len * 0.25;                       /* (a step: a sixteenth) */
+    t.name = juce::String::charToString((juce::juce_wchar)('A' + pat / 16)) + juce::String(pat % 16 + 1).paddedLeft('0', 2);
+    t.channel = 10;
+    std::vector<fb_event_t> evs(256);
+    const double spb = tempo / 60.0 / t.sampleRate;
+    const long long total = (long long)std::lround(t.beats * 60.0 / tempo * t.sampleRate);
+    double ppq = 0.0;
+    long long at = 0;
+    fb_take_events(e, evs.data(), (int)evs.size());
+    swtd::drag::renderLoop(t, [&](float *L, float *R, int n) {
+        fb_transport(e, (float)tempo, ppq, 1);
+        float *al[FB_NGROUP] = {}, *ar[FB_NGROUP] = {};
+        std::fill(L, L + n, 0.0f);
+        std::fill(R, R + n, 0.0f);
+        fb_render(e, L, R, al, ar, n);
+        int k = fb_take_events(e, evs.data(), (int)evs.size());
+        for (int i = 0; i < k; i++) {
+            long long when = at + evs[(size_t)i].offset;
+            if (when < total || when >= 2 * total) continue;
+            swtd::drag::Note nt;
+            nt.beat = (double)(when - total) * spb;
+            nt.note = FB_GM_NOTE[evs[(size_t)i].inst];
+            nt.vel = juce::jlimit(1, 127, (int)std::lround(evs[(size_t)i].velocity * 127.0f));
+            nt.len = 0.0625;
+            t.notes.push_back(nt);
+        }
+        ppq += n * spb;
+        at += n;
+    });
+    fb_free(e);
+    return true;
 }
 
 void FbProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
