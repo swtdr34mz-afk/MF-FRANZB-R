@@ -170,6 +170,7 @@ private:
     void updateDisplay();
 
     std::vector<std::unique_ptr<juce::Component>> owned;
+    std::unique_ptr<juce::Component> phone;      /* PHONE: the phone remote's QR code */
     std::vector<Control *> controls;
     std::vector<HwButton *> buttons;
     std::vector<Box> boxes;

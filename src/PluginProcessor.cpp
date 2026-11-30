@@ -58,6 +58,41 @@ FbProcessor::FbProcessor() : AudioProcessor(buses()), apvts(*this, nullptr, "FRA
     fb_factory_patterns(fb_patterns(engine));
     uiScale.store(lastScale());
     loadUserKits();
+    setupRemote();
+}
+
+/* the phone remote: what a phone on the Wi-Fi gets (the kits are the host's programs: the phone's < >) */
+void FbProcessor::setupRemote()
+{
+    using K = swtd::remote::Kind;
+    remote.addValue("run", "Play", "PERFORM", K::toggle, [this] { return running.load() ? 1.0f : 0.0f; },
+                    [this](float v) { runRequest = v >= 0.5f ? 1 : 0; });
+    juce::StringArray pats;
+    for (int i = 0; i < FB_NPAT; i++) pats.add(juce::String::charToString((juce::juce_wchar)('A' + i / 16)) + juce::String(i % 16 + 1).paddedLeft('0', 2));
+    remote.addValue("pattern", "Pattern", "PERFORM", K::choice, [this] { return (float)pattern.load() / (float)(FB_NPAT - 1); },
+                    [this](float v) { patternRequest = juce::jlimit(0, FB_NPAT - 1, juce::roundToInt(v * (FB_NPAT - 1))); },
+                    [this, pats] { return pats[juce::jlimit(0, FB_NPAT - 1, pattern.load())]; }, pats);
+    remote.addAction("fill", "Fill", "PERFORM", [this] { fillRequest = 1; }, K::pad);
+    remote.setLitGetter("fill", [this] { return fillArmed.load() != 0; });
+    remote.addAction("panic", "Panic", "PERFORM", [this] { panicRequest = 1; }, K::pad);
+    remote.addParam(paramId(P_ACCENT), "Accent", "PERFORM");
+    remote.addParam(paramId(P_SHUFFLE), "Shuffle", "PERFORM");
+    for (int i = 0; i < FB_NINST; i++)
+        remote.addValue("mute" + juce::String(i), FB_INST_NAME[i], "MUTES", K::toggle, [this, i] { return ((muteMask.load() >> i) & 1u) ? 1.0f : 0.0f; },
+                        [this, i](float v) {
+                            const auto m = muteMask.load();
+                            muteMask = v >= 0.5f ? (m | (1u << i)) : (m & ~(1u << i));
+                        },
+                        [this, i] { return juce::String(((muteMask.load() >> i) & 1u) ? "MUTED" : FB_INST_NAME[i]); });
+    for (int i = 0; i < FB_NINST; i++)
+        remote.addParam(paramId(P_LEVEL + i), FB_INST_NAME[i], "MIXER", K::fader);
+    remote.addParam(paramId(P_DRIVE), "Drive", "MASTER");
+    remote.addParam(paramId(P_VOLUME), "Volume", "MASTER");
+    remote.addParam(paramId(P_BD_DIST), "BD Dist", "MASTER");
+    remote.setStatusGetter([this] {
+        return getProgramName(program) + " - " + juce::String(bpm.load(), 1) + " BPM" + (running.load() ? " - PLAYING" : "");
+    });
+    remote.start();
 }
 
 FbProcessor::~FbProcessor() { fb_free(engine); }

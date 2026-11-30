@@ -59,6 +59,13 @@ Wie am Original: oben die Instrumente, links und rechts die Funktionstasten, unt
 - **SAVE** speichert das Kit unter einem Namen (`Dokumente/MF FRANZBAER/Kits`, eine `.fbk` je Kit). Die Pattern
   werden mit dem Projekt gespeichert.
 
+## Handy-Fernbedienung (PHONE)
+
+**PHONE** (rechts neben dem Schriftzug): einschalten, QR-Code mit der Handy-Kamera scannen – Handy und Computer im
+selben WLAN. Das Handy zeigt PLAY, das Pattern, FILL, PANIC, Accent und Shuffle, eine Mute-Taste für jedes Instrument,
+die 14 Mixer-Fader, Drive / Volume / BD-Dist und die Kits (< >). Keine Pads zum Einspielen: dafür ist WLAN zu ungenau.
+Nichts zu installieren; „New link" macht alte Codes ungültig.
+
 ## In die DAW aufnehmen
 
 - **SYNC** (unten rechts, oder Shift + MTC „Sync“) schaltet den Sequencer um: **DAW SYNC** (LED an) läuft mit der DAW,
