@@ -28,6 +28,7 @@ Wie am Original: oben die Instrumente, links und rechts die Funktionstasten, unt
 
 - **Regler:** ziehen (Shift: fein), Doppelklick: Grundwert, Mausrad. **Rechtsklick:** das Menü der DAW für diesen
   Parameter (MIDI Learn, Automation …).
+- **Tooltips:** mit der Maus über einem Regler stehen bleiben: sein Name und eine Zeile, was er tut. Das **?** öffnet das Handbuch und schaltet die Tooltips aus und wieder an (für alle swtdr34mz-Plugins).
 - **Instrument-Tasten** (BD1 … MA): wählen das Instrument, dessen Steps die Step-Tasten zeigen, und spielen es an.
   Die LED links daneben zeigt das gewählte Instrument und blinkt kurz bei jedem Schlag.
 - **Step-Tasten:** Schritt an/aus für das gewählte Instrument. Das Lauflicht zeigt, wo der Sequencer gerade ist.

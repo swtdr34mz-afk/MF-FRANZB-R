@@ -6,6 +6,7 @@
  * holds what the hardware hides: the mixer (level and pan of each instrument), the CV3 sounds, the master and the
  * kits with a dot-matrix display. Drawn at 1876 x 1150 and scaled to the window. */
 #pragma once
+#include "TipsText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 
@@ -206,5 +207,8 @@ private:
     fb_ui::Panel panel;
     szoom::Driver zoom{ *this, panel, (float)fb_ui::Panel::W, (float)fb_ui::Panel::H, juce::Colour(0xffff3b2a), juce::Colour(0xffe9e8e2) };
     bool ready = false;
+    /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
+    swtd::Tips tips { this, "mf-franzb-r", kTips };
+    swtd::HelpButton help { "mf-franzb-r" };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FbEditor)
 };
