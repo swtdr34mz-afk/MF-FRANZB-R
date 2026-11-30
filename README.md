@@ -65,6 +65,7 @@ Wie am Original: oben die Instrumente, links und rechts die Funktionstasten, unt
 selben WLAN. Das Handy zeigt PLAY, das Pattern, FILL, PANIC, Accent und Shuffle, eine Mute-Taste für jedes Instrument,
 die 14 Mixer-Fader, Drive / Volume / BD-Dist und die Kits (< >). Keine Pads zum Einspielen: dafür ist WLAN zu ungenau.
 Nichts zu installieren; „New link" macht alte Codes ungültig.
+Mit EDIT auf dem Handy stellst du dir die Seite selbst zusammen: Regler ausblenden, jeden anderen Regler des Plugins dazuholen, verschieben, umbenennen, Knopf/Fader/Liste wählen und eigene Tabs anlegen. DEFAULT holt die ursprüngliche Seite zurück.
 
 ## In die DAW aufnehmen
 
