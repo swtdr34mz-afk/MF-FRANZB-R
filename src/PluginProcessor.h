@@ -9,6 +9,7 @@
 #include <atomic>
 #include "franzbaer.h"
 #include "presets.h"
+#include "SwtdRemote.h"
 
 class FbProcessor : public juce::AudioProcessor
 {
@@ -70,7 +71,11 @@ public:
     std::atomic<float> bpm{125.0f}, meter{0.0f};
     std::atomic<juce::uint32> hits[FB_NINST];
 
+    /* the phone remote (swtd-remote/): RUN, the pattern, FILL, the mutes, the mixer and the kits from a phone */
+    swtd::remote::Remote remote{ "MF FRANZBAER", juce::Colour(0xffff3b30), this };
+
 private:
+    void setupRemote();
     fb_t *engine = nullptr;
     std::vector<juce::RangedAudioParameter *> params;
     std::vector<std::atomic<float> *> raw;

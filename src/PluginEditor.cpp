@@ -292,6 +292,9 @@ Panel::Panel(FbProcessor &p) : proc(p)
     setSize(W, H);
     for (int i = 0; i < FB_NINST; i++) lastHits[i] = proc.hits[i].load();
     build();
+    phone = proc.remote.makeButton(juce::Colour(0xffe2e4e6), juce::Colour(0xff2c2e31));
+    phone->setBounds(1566, 114, 112, 32);
+    addAndMakeVisible(*phone);
     startTimerHz(30);
 }
 
