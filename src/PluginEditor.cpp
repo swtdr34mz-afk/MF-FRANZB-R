@@ -295,6 +295,19 @@ Panel::Panel(FbProcessor &p) : proc(p)
     phone = proc.remote.makeButton(juce::Colour(0xffe2e4e6), juce::Colour(0xff2c2e31));
     phone->setBounds(1566, 114, 112, 32);
     addAndMakeVisible(*phone);
+    /* WAV / MIDI under PHONE: pressed they render the pattern, dragged it goes into the DAW (swtd-drag/) */
+    auto make = [this](swtd::drag::Take &t) { return proc.dragTake(t); };
+    dragWav = std::make_unique<swtd::drag::Key>(swtd::drag::Key::WAV, "MF FRANZBAER", make);
+    dragMidi = std::make_unique<swtd::drag::Key>(swtd::drag::Key::MIDI, "MF FRANZBAER", make);
+    for (auto *k : { dragWav.get(), dragMidi.get() }) {
+        k->body = juce::Colour(0xff3a3c40);
+        k->text = juce::Colour(0xffe2e4e6);
+        k->lit = juce::Colour(0xffff3b30);
+        k->fontFn = [](float h) { return Fonts::get().heavy(h); };
+        addAndMakeVisible(*k);
+    }
+    dragWav->setBounds(1566, 154, 72, 28);
+    dragMidi->setBounds(1644, 154, 72, 28);
     startTimerHz(30);
 }
 
@@ -969,12 +982,21 @@ FbEditor::FbEditor(FbProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     setResizeLimits(fb_ui::Panel::W * 7 / 20, fb_ui::Panel::H * 7 / 20, fb_ui::Panel::W * 3 / 2, fb_ui::Panel::H * 3 / 2);
     ready = true;
     setSize((int)std::lround(fb_ui::Panel::W * s), (int)std::lround(fb_ui::Panel::H * s));
+    addAndMakeVisible(help);
+    help.place(0.6f, 0.113f, 0.014f);
+    tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
+        juce::ignoreUnused(c, pt);
+        swtd::Found f;
+        if (auto *k = dynamic_cast<fb_ui::Control *>(&c)) { int i = k->index(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); }
+        return f;
+    });
 }
 
 FbEditor::~FbEditor() { FbProcessor::rememberScale(proc.uiScale.load()); }
 
 void FbEditor::resized()
 {
+    help.place(0.6f, 0.113f, 0.014f);
     float s = (float)getWidth() / (float)fb_ui::Panel::W;
     zoom.resized();
     if (ready) proc.uiScale.store(s);

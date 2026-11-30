@@ -28,6 +28,7 @@ Wie am Original: oben die Instrumente, links und rechts die Funktionstasten, unt
 
 - **Regler:** ziehen (Shift: fein), Doppelklick: Grundwert, Mausrad. **Rechtsklick:** das Menü der DAW für diesen
   Parameter (MIDI Learn, Automation …).
+- **Tooltips:** mit der Maus über einem Regler stehen bleiben: sein Name und eine Zeile, was er tut. Das **?** öffnet das Handbuch und schaltet die Tooltips aus und wieder an (für alle swtdr34mz-Plugins).
 - **Instrument-Tasten** (BD1 … MA): wählen das Instrument, dessen Steps die Step-Tasten zeigen, und spielen es an.
   Die LED links daneben zeigt das gewählte Instrument und blinkt kurz bei jedem Schlag.
 - **Step-Tasten:** Schritt an/aus für das gewählte Instrument. Das Lauflicht zeigt, wo der Sequencer gerade ist.
@@ -77,6 +78,13 @@ Mit EDIT auf dem Handy stellst du dir die Seite selbst zusammen: Regler ausblend
   deren Eingang der MIDI-Ausgang von MF FRANZBAER ist, aufnehmen – so landen Pattern und Fingerdrumming als Noten in
   der Spur. Noten, die aus der DAW kommen, werden nicht zurückgeschickt.
 - Audio aufnehmen geht wie bei jedem Instrument; mit den Einzelausgängen auch jedes Instrument auf eine eigene Spur.
+
+## Pattern in die DAW ziehen (WAV / MIDI)
+
+Unter PHONE sitzen zwei Tasten, **WAV** und **MIDI**. Anfassen und auf eine Spur ziehen (oder auf den Schreibtisch):
+WAV ist das gewählte Pattern, wie es gerade klingt (Kit, Mixer, Mutes, Tempo), genau ein Pattern lang und nahtlos
+loopbar; MIDI sind seine Schläge als General-MIDI-Drumnoten auf Kanal 10, mit Akzenten. Jeder Drag ist eine neue
+Datei im Musik-Ordner unter MF FRANZBAER/Drags.
 
 ## MIDI
 
