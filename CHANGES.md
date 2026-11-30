@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.5.0
+New: TOOLTIPS. Hold the mouse over any knob, fader or button: its name and one line on what it does (the same words as in the new manual). New: the ? button: it opens the manual, and switches the tooltips off and on again (for all swtdr34mz plugins at once).
+
 ## 0.4.0
 New: drag the pattern into your DAW. Under PHONE are two keys, WAV and MIDI: grab one and drop it on a track. WAV is the pattern as you hear it (the kit, the mixer, the mutes and the tempo), exactly one pattern long and seamless when looped; MIDI is its hits as General MIDI drum notes on channel 10, with their accents
 The dragged files are kept in your Music folder under MF FRANZBAER/Drags
