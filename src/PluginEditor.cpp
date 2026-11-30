@@ -295,6 +295,19 @@ Panel::Panel(FbProcessor &p) : proc(p)
     phone = proc.remote.makeButton(juce::Colour(0xffe2e4e6), juce::Colour(0xff2c2e31));
     phone->setBounds(1566, 114, 112, 32);
     addAndMakeVisible(*phone);
+    /* WAV / MIDI under PHONE: pressed they render the pattern, dragged it goes into the DAW (swtd-drag/) */
+    auto make = [this](swtd::drag::Take &t) { return proc.dragTake(t); };
+    dragWav = std::make_unique<swtd::drag::Key>(swtd::drag::Key::WAV, "MF FRANZBAER", make);
+    dragMidi = std::make_unique<swtd::drag::Key>(swtd::drag::Key::MIDI, "MF FRANZBAER", make);
+    for (auto *k : { dragWav.get(), dragMidi.get() }) {
+        k->body = juce::Colour(0xff3a3c40);
+        k->text = juce::Colour(0xffe2e4e6);
+        k->lit = juce::Colour(0xffff3b30);
+        k->fontFn = [](float h) { return Fonts::get().heavy(h); };
+        addAndMakeVisible(*k);
+    }
+    dragWav->setBounds(1566, 154, 72, 28);
+    dragMidi->setBounds(1644, 154, 72, 28);
     startTimerHz(30);
 }
 

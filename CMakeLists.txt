@@ -75,7 +75,7 @@ target_sources(Franzbaer PRIVATE
     dsp/presets.c
     swtd-remote/SwtdRemote.cpp)
 
-target_include_directories(Franzbaer PRIVATE dsp src swtd-remote)
+target_include_directories(Franzbaer PRIVATE dsp src swtd-remote swtd-drag)
 
 target_compile_definitions(Franzbaer PUBLIC
     JUCE_WEB_BROWSER=0
