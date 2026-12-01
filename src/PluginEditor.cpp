@@ -900,9 +900,10 @@ void Panel::paintBackground(juce::Graphics &g)
     }
     /* all the labels */
     /* (a size up from the Tanzbär's own print, so it reads at the window's size - users found it too small) */
-    constexpr float PRINT = 1.18f;
+    /* (and the small print more again: readable on a 1080p screen, the window at ~77 %) */
+    constexpr float PRINT = 1.25f, PRINT_SMALL = 1.5f;
     for (auto &p : prints) {
-        float h = p.h * PRINT;
+        float h = p.h < 11.0f ? juce::jmin(15.0f, p.h * PRINT_SMALL) : p.h * PRINT;
         g.setFont(p.bold ? F.heavy(h) : F.label(h));
         g.setColour(ink(0.86f + 0.14f * rnd.nextFloat(), p.r.getY()));
         g.drawFittedText(p.text, p.r.expanded(0.0f, (h - p.h) * 0.5f + 1.0f).toNearestInt(), p.j, 1, 0.8f);
