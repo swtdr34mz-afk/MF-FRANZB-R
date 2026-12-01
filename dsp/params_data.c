@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MF FRANZBAER) */
-/* The parameters: names, kinds and defaults (the kit TANZ CLASSIC). Tables only; the functions are in params.c. */
+/* The parameters: names, kinds and defaults (the kit FRANZ CLASSIC). Tables only; the functions are in params.c. */
 #include "franzbaer.h"
 
 const char *const FB_INST_NAME[FB_NINST] = { "BD1", "BD2", "SD", "RS", "CY", "OH", "HH", "CL", "CP", "LTC", "MTC", "HTC", "CB", "MA" };

@@ -52,7 +52,7 @@ std::vector<Shot> shots()
         { 1, 1, 6, V_M_DIST, H_M_DIST, { { P_DRIVE, 0.45f, 1.0f, 0.0f, 0.7f }, { P_BD_DIST, 0.5f, 1.0f, 0.0f, 0.7f } }, 0, "DRIVE IT" },
         { 1, 1, 15, V_TOMS, H_TOMS, {}, 0, nullptr },
         { 2, 4, 3, V_M_SDTONE, H_M_SDTONE, { { P_SD_TONE, 0.3f, 0.95f, 0.0f, 1.0f }, { P_SD_TONE, 0.95f, 0.35f, 1.0f, 1.9f } }, 0, "EBM" },
-        { 2, 2, 2, V_BD, H_BD, { { P_BD2_DECAY, 0.4f, 1.0f, 0.0f, 1.2f }, { P_BD2_TUNE, 0.45f, 0.1f, 0.8f, 1.9f } }, 0, "808 BOOM" },
+        { 2, 2, 2, V_BD, H_BD, { { P_BD2_DECAY, 0.4f, 1.0f, 0.0f, 1.2f }, { P_BD2_TUNE, 0.45f, 0.1f, 0.8f, 1.9f } }, 0, "ELECTRO BOOM" },
         { 1, 2, 2, V_STEPS, H_STEPS, {}, onlyThese({ I_HH, I_OH, I_CB, I_CL }), "DROP" },
         { 2, 9, 9, V_TOMS, H_TOMS, { { P_HTC_TUNE, 0.3f, 1.0f, 0.0f, 1.0f }, { P_MTC_TUNE, 1.0f, 0.3f, 0.5f, 1.5f }, { P_LTC_DECAY, 0.3f, 1.0f, 1.0f, 1.9f } }, 0, "TOMS = CONGAS" },
         { 2, 11, 7, V_M_CP, H_M_CP, { { P_CP_FILTER, 0.1f, 1.0f, 0.0f, 0.9f }, { P_CP_FILTER, 1.0f, 0.2f, 0.9f, 1.6f }, { P_CP_DECAY, 0.4f, 1.0f, 1.0f, 1.9f } }, 0, "ACID" },
