@@ -44,7 +44,7 @@ juce::uint32 onlyThese(std::initializer_list<int> keep)
 const std::vector<Part> &parts()
 {
     static const std::vector<Part> p = {
-        { "MF-Franzb\xc3\xa4r", "TANZ CLASSIC \xc2\xb7 TECHNO \xc2\xb7 128 BPM", 0, 0, 128, 8, 0, WIDE, {}, true, 0 },
+        { "MF-Franzb\xc3\xa4r", "FRANZ CLASSIC \xc2\xb7 TECHNO \xc2\xb7 128 BPM", 0, 0, 128, 8, 0, WIDE, {}, true, 0 },
         { "BD1 - the kick", "ATTACK \xc2\xb7 DECAY \xc2\xb7 PITCH \xc2\xb7 DIST", 1, 0, 130, 8, 0, Z_BD,
           { { P_BD1_DECAY, 0.30f, 0.85f, 0.5f, 3.5f }, { P_BD1_DECAY, 0.85f, 0.45f, 3.5f, 7.0f }, { P_BD1_PITCH, 0.35f, 0.80f, 1.5f, 5.0f },
             { P_BD1_ATTACK, 0.45f, 0.95f, 4.0f, 6.5f }, { P_BD_DIST, 0.30f, 0.80f, 5.0f, 7.8f } }, false, onlyThese({ I_BD1, I_HH, I_OH }) },
@@ -54,7 +54,7 @@ const std::vector<Part> &parts()
           { { P_SD_TONE, 0.36f, 0.75f, 1.0f, 4.5f }, { P_SD_SNAPPY, 0.82f, 0.50f, 4.5f, 7.5f } }, true, 0 },
         { "Electro", "ELECTRO 83 \xc2\xb7 BD2 \xc2\xb7 116 BPM", 6, 2, 116, 8, 0, Z_BD,
           { { P_BD2_DECAY, 0.50f, 0.92f, 0.5f, 4.0f }, { P_BD2_TUNE, 0.35f, 0.18f, 3.0f, 6.5f } }, true, 0 },
-        { "Breaks", "909 PUNCH \xc2\xb7 SD TUNE & SNAPPY \xc2\xb7 132 BPM", 3, 4, 132, 8, 0, Z_SD,
+        { "Breaks", "HOUSE PUNCH \xc2\xb7 SD TUNE & SNAPPY \xc2\xb7 132 BPM", 3, 4, 132, 8, 0, Z_SD,
           { { P_SD_TUNE, 0.50f, 0.82f, 0.5f, 3.5f }, { P_SD_TUNE, 0.82f, 0.42f, 3.5f, 7.0f }, { P_SD_SDECAY, 0.46f, 0.78f, 3.0f, 7.0f } }, true, 0 },
         { "Conga Rave", "TOMS AS CONGAS \xc2\xb7 124 BPM", 9, 9, 124, 8, 0, Z_TOMS,
           { { P_HTC_TUNE, 0.60f, 0.82f, 1.0f, 4.0f }, { P_LTC_DECAY, 0.52f, 0.85f, 3.5f, 7.0f } }, true, 0 },
@@ -67,7 +67,7 @@ const std::vector<Part> &parts()
         { "Rolling", "32 STEPS \xc2\xb7 A/B \xc2\xb7 132 BPM", 0, 13, 132, 8, 0, Z_STEPS, {}, false, 0 },
         { "Minimal", "MINIMAL CLICK \xc2\xb7 SHUFFLE \xc2\xb7 124 BPM", 5, 5, 124, 8, 0.2f, WIDE,
           { { P_SHUFFLE, 0.2f, 0.55f, 1.0f, 6.0f } }, true, 0 },
-        { "Tom Fill", "TANZ CLASSIC \xc2\xb7 128 BPM", 0, 15, 128, 4, 0, WIDE, {}, false, 0 },
+        { "Tom Fill", "FRANZ CLASSIC \xc2\xb7 128 BPM", 0, 15, 128, 4, 0, WIDE, {}, false, 0 },
     };
     return p;
 }

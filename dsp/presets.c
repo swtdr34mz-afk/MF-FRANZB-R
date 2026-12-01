@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MF FRANZBAER) */
-/* The factory kits and patterns. A kit: the defaults (TANZ CLASSIC) with its own values over them. A pattern: a line of
+/* The factory kits and patterns. A kit: the defaults (FRANZ CLASSIC) with its own values over them. A pattern: a line of
  * steps per instrument, read like the step buttons:  .  nothing   x  a hit   X  an accent   f F  a flam (F: accented)
  * 2 3 4  a roll of 2, 3 or 4 hits. 16 steps (A; the B half then becomes a fill: A with a break in its last steps) or 32. */
 #include "presets.h"
@@ -65,7 +65,7 @@ static const kv_t K_ACID[] = {
     { LV(I_SD), 0.60f }, { P_HTC_TUNE, 0.45f }, { P_DRIVE, 0.35f }, END };
 
 const fb_kit_t FB_KITS[] = {
-    { "TANZ CLASSIC", "ALL-ROUND" }, { "HARD TECHNO", "TECHNO" }, { "808 BOOM", "ELECTRO" }, { "909 PUNCH", "HOUSE" },
+    { "FRANZ CLASSIC", "ALL-ROUND" }, { "HARD TECHNO", "TECHNO" }, { "ELECTRO BOOM", "ELECTRO" }, { "HOUSE PUNCH", "HOUSE" },
     { "EBM BAER", "EBM" }, { "MINIMAL CLICK", "MINIMAL" }, { "ELECTRO 83", "ELECTRO" }, { "INDUSTRIAL", "INDUSTRIAL" },
     { "DUB TECHNO", "DUB" }, { "CONGA RAVE", "PERCUSSION" }, { "LOFI DUST", "LOFI" }, { "ACID HOUSE", "HOUSE" },
 };
