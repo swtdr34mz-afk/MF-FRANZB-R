@@ -8,6 +8,8 @@ Discord post follow.
 
 ## Unreleased
 
+- Fix: no sound in Bitwig (and other hosts that switch on every output by themselves) – all instruments now play on the main out by default. The single outs are opt-in: SHIFT + CB (Man/Step) toggles OUTS: SINGLE / ALL ON MAIN, saved with the project.
+
 ## 0.5.5
 - Fix: the window opens at the size you left it at again. The screen check from the last update shrank it too eagerly; now it only steps in when the window really would not fit on your screen. (Thanks Mywpmusic for the report!)
 
