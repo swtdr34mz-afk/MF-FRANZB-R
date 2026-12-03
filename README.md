@@ -46,7 +46,7 @@ Wie am Original: oben die Instrumente, links und rechts die Funktionstasten, unt
 - **Master:** Mute-Modus – die Instrument-Tasten schalten ihre Instrumente stumm (LED aus = stumm).
 - **Shift**, dann eine Step-Taste: **CV1 Step Length** (danach die letzte Step-Taste antippen), **BD1 AB On/Off**
   (16 ↔ 32 Steps), **BD2 St Patt** (Pattern kopieren), **SD Cl Patt** (Pattern löschen), **RS Set A** (einfügen),
-  **HH Dump** (MIDI OUT an/aus), **MTC Sync** (Sequencer-Modus), **MA Setup** (Qualität ECO/HIGH).
+  **HH Dump** (MIDI OUT an/aus), **MTC Sync** (Sequencer-Modus), **CB Man/Step** (Einzelausgänge an/aus – Standard: alles auf dem Hauptausgang), **MA Setup** (Qualität ECO/HIGH).
   Shift + Instrument-Taste: stumm/an.
 - **Tom-LEDs** (zwischen den Tom-Reglern): Klick schaltet zwischen Tom und Conga (LED an = Conga).
 - **EDIT-Feld unten:** MIXER (Pan und Lautstärke je Instrument), SOUND · CV3 (die versteckten Klangregler der

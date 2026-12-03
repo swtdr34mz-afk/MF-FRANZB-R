@@ -289,7 +289,8 @@ void FbProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     float *r = mainBus.getNumChannels() > 1 ? mainBus.getWritePointer(1) : nullptr;
     if (!r) { tmp.resize((size_t)n); r = tmp.data(); }
     float *auxL[FB_NGROUP] = {}, *auxR[FB_NGROUP] = {};
-    for (int g = 0; g < FB_NGROUP; g++) {
+    /* hosts like Bitwig switch every out on by themselves: the groups leave the main out only when asked (SINGLE OUTS) */
+    for (int g = 0; g < FB_NGROUP && singleOuts.load(); g++) {
         if (g + 1 >= getBusCount(false)) break;
         auto *bus = getBus(false, g + 1);
         if (bus == nullptr || !bus->isEnabled()) continue;
@@ -431,6 +432,7 @@ void FbProcessor::getStateInformation(juce::MemoryBlock &dest)
     xml->setAttribute("bank", bank.load());
     xml->setAttribute("partB", partB.load());
     xml->setAttribute("mutes", (int)muteMask.load());
+    xml->setAttribute("singleOuts", singleOuts.load());
     {
         const juce::ScopedLock sl(stateLock);
         xml->setAttribute("patterns", juce::Base64::toBase64(fb_patterns(engine), sizeof(fb_pattern_t) * FB_NPAT));
@@ -451,6 +453,7 @@ void FbProcessor::setStateInformation(const void *data, int size)
     bank.store(juce::jlimit(0, 3, xml->getIntAttribute("bank", 0)));
     partB.store(xml->getIntAttribute("partB", 0) ? 1 : 0);
     muteMask.store((juce::uint32)xml->getIntAttribute("mutes", 0));
+    singleOuts.store(xml->getIntAttribute("singleOuts", 0) ? 1 : 0);
     juce::MemoryOutputStream blob;
     if (juce::Base64::convertFromBase64(blob, xml->getStringAttribute("patterns")) && blob.getDataSize() == sizeof(fb_pattern_t) * FB_NPAT) {
         const juce::ScopedLock sl(stateLock);

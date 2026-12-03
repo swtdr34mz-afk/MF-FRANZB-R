@@ -40,12 +40,13 @@ int main()
         check(std::abs(ed.getWidth() - W * 9 / 10) <= 2, "a new instance: the size last used (90 %)");
         check(proc.patterns()[0].len == 16 && proc.patterns()[0].steps[0][I_BD1] != 0, "a new instance: the factory patterns");
     }
-    {
-        /* the single outs: the kick on BD Out only when that bus is on */
+    for (int single = 0; single < 2; single++) {
+        /* the outs: every bus switched on (as Bitwig does) - the kick on the main out, unless SINGLE OUTS is on */
         FbProcessor proc;
         auto layout = proc.getBusesLayout();
-        layout.outputBuses.getReference(1) = juce::AudioChannelSet::stereo();
-        check(proc.setBusesLayout(layout), "the BD out switched on");
+        for (int b = 1; b < layout.outputBuses.size(); b++) layout.outputBuses.getReference(b) = juce::AudioChannelSet::stereo();
+        check(proc.setBusesLayout(layout), "all outs switched on");
+        proc.singleOuts.store(single);
         proc.prepareToPlay(48000.0, 512);
         juce::AudioBuffer<float> buf(proc.getTotalNumOutputChannels(), 512);
         juce::MidiBuffer midi;
@@ -58,7 +59,8 @@ int main()
             mainPk = std::max(mainPk, buf.getMagnitude(0, 0, 512));
             bdPk = std::max(bdPk, buf.getMagnitude(2, 0, 512));
         }
-        check(bdPk > 0.1f && mainPk < 1e-4f, "the kick on its own out, not on the main one");
+        if (single) check(bdPk > 0.1f && mainPk < 1e-4f, "SINGLE OUTS: the kick on its own out, not on the main one");
+        else check(mainPk > 0.1f && bdPk < 1e-4f, "default: the kick on the main out, all outs on");
     }
     {
         /* the MIDI out: a pad goes out as its General MIDI note on channel 10, and ends; the sequencer's steps too */

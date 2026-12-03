@@ -672,6 +672,12 @@ void Panel::stepPressed(int i, const juce::MouseEvent &e)
             message(on ? "MIDI OUT ON" : "MIDI OUT OFF");
             return;
         }
+        case 14: {                                                         /* the outs: all on the main one, or the single outs */
+            int on = proc.singleOuts.load() ? 0 : 1;
+            proc.singleOuts.store(on);
+            message(on ? "OUTS: SINGLE" : "OUTS: ALL ON MAIN");
+            return;
+        }
         case 12: {                                                         /* MTC "Sync": the sequencer's mode */
             auto *p = proc.param(P_SEQ_MODE);
             int m = ((int)std::lround(proc.value(P_SEQ_MODE)) + 1) % 3;

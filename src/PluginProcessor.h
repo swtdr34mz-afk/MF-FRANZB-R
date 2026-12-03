@@ -60,6 +60,7 @@ public:
     void pad(int inst, float velocity);      /* a hit from the panel (played as from the keys) */
     std::atomic<int> runRequest{-1}, patternRequest{-1}, fillRequest{0}, panicRequest{0};
     std::atomic<int> recordOn{0};
+    std::atomic<int> singleOuts{0};          /* 1: groups go to the single outs the host has on; 0: all on the main out */
     std::atomic<juce::uint32> muteMask{0};
     std::atomic<float> uiScale{-1.0f};       /* the window's size (the panel's scale), saved with the project; -1: never set */
     static float lastScale();
