@@ -142,6 +142,7 @@ public:
     explicit Panel(FbProcessor &p);
     void paint(juce::Graphics &) override;
     void touched(int index);
+    swtd::ParamWatch watch;  /* (controller and automation moves show in the display too) */
     void message(const juce::String &m);
     void refresh() { timerCallback(); }       /* (the LEDs and the display now, not at the next tick) */
     /* the panel's clock (ms): the system's, or one set from outside (a film of the panel, frame by frame) */

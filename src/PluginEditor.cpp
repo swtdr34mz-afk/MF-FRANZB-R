@@ -751,6 +751,7 @@ void Panel::updateDisplay()
 
 void Panel::timerCallback()
 {
+    if (int p = watch.poll(proc); p >= 0 && p < FB_NPARAM) touched(p);
     blinkPhase++;
     auto now = Panel::now();
     for (int i = 0; i < FB_NINST; i++) {
