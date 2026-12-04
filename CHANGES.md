@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fix: Phone remote times out on some Windows PCs. The QR code could carry the address of Windows' Mobile Hotspot instead of your Wi-Fi. The plugin now picks the Wi-Fi first, and a new Network button in the PHONE panel switches to the next address if your PC has several. (Thanks Mywpmusic for the report!)
 
 ## 0.5.6
 - Fix: no sound in Bitwig (and other hosts that switch on every output by themselves) – all instruments now play on the main out by default. The single outs are opt-in: SHIFT + CB (Man/Step) toggles OUTS: SINGLE / ALL ON MAIN, saved with the project.
