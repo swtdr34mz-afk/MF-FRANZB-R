@@ -289,6 +289,9 @@ void FbProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     float *r = mainBus.getNumChannels() > 1 ? mainBus.getWritePointer(1) : nullptr;
     if (!r) { tmp.resize((size_t)n); r = tmp.data(); }
     float *auxL[FB_NGROUP] = {}, *auxR[FB_NGROUP] = {};
+    for (int bus = 1; bus < getBusCount(false); bus++)   /* (the single outs silent unless a group plays there: a DAW
+                                                            that sums every out, like Logic, never hears a stray copy) */
+        if (getBus(false, bus) != nullptr && getBus(false, bus)->isEnabled()) getBusBuffer(buffer, false, bus).clear();
     /* hosts like Bitwig switch every out on by themselves: the groups leave the main out only when asked (SINGLE OUTS) */
     for (int g = 0; g < FB_NGROUP && singleOuts.load(); g++) {
         if (g + 1 >= getBusCount(false)) break;
