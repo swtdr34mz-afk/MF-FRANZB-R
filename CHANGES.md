@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.5.11
 - Fix: with OUTS: ALL ON MAIN the single outs now stay truly silent (a DAW that sums every out, like Logic, could otherwise hear stray sound there).
 
 ## 0.5.10
