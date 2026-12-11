@@ -4,6 +4,7 @@
 #include "PluginEditor.h"
 #include <cmath>
 #include <cstring>
+#include "SwtdFolder.h"
 
 /* ------------------------------------------------------------------------------- parameters --- */
 juce::String fbValueText(int i, float v)
@@ -102,7 +103,7 @@ FbProcessor::~FbProcessor() { fb_free(engine); }
 static juce::File settingsFile() { return FbProcessor::userFolder().getChildFile("settings.xml"); }
 juce::File FbProcessor::userFolder()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("MF FRANZBAER");
+    return swtd::folder::of("MF FRANZBAER");
 }
 float FbProcessor::lastScale()
 {
