@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Mac: the standalone app no longer crashes when you press "Bluetooth MIDI" in the Audio/MIDI settings - macOS now asks once for Bluetooth access and Bluetooth MIDI devices work
 
 ## 0.5.11
 - Fix: with OUTS: ALL ON MAIN the single outs now stay truly silent (a DAW that sums every out, like Logic, could otherwise hear stray sound there).
