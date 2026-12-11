@@ -990,6 +990,7 @@ FbEditor::FbEditor(FbProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     setResizeLimits(fb_ui::Panel::W * 7 / 20, fb_ui::Panel::H * 7 / 20, fb_ui::Panel::W * 3 / 2, fb_ui::Panel::H * 3 / 2);
     ready = true;
     setSize((int)std::lround(fb_ui::Panel::W * s), (int)std::lround(fb_ui::Panel::H * s));
+    help.withManual(kManual, juce::String::fromUTF8("MF FRANZBÄR"));
     addAndMakeVisible(help);
     help.place(0.6f, 0.113f, 0.014f);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
