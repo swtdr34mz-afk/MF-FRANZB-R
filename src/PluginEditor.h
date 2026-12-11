@@ -7,6 +7,7 @@
  * kits with a dot-matrix display. Drawn at 1876 x 1150 and scaled to the window. */
 #pragma once
 #include "TipsText.h"
+#include "ManualText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 
