@@ -64,6 +64,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - name: build and run
         run: |
           cd tests && mkdir -p out
@@ -79,6 +81,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - name: dependencies
         run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS
       - name: render
@@ -105,6 +109,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: dependencies (Linux)
         if: runner.os == 'Linux'
