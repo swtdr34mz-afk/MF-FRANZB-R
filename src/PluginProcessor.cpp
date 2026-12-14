@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MF FRANZBAER) */
 #include "PluginProcessor.h"
+#include "SwtdLink.h"
 #include "PluginEditor.h"
 #include <cmath>
 #include <cstring>
@@ -440,6 +441,19 @@ void FbProcessor::getStateInformation(juce::MemoryBlock &dest)
     {
         const juce::ScopedLock sl(stateLock);
         xml->setAttribute("patterns", juce::Base64::toBase64(fb_patterns(engine), sizeof(fb_pattern_t) * FB_NPAT));
+    }
+    {                                            /* SWTD Link: D4WN reads the voices and their knobs from here */
+        static const char *const words[] = {"bd1 bd","bd2 bd","sd","rs","cy","oh","hh","cl","cp","ltc tt","mtc tt","htc tt","cb","ma"};
+        std::vector<swtd::link::Voice> vs;
+        for (int i = 0; i < FB_NINST; ++i) {
+            swtd::link::Voice v;
+            v.name = FB_INST_NAME[i];
+            v.note = FB_GM_NOTE[i];
+            v.params = swtd::link::knobs(*this, juce::StringArray::fromTokens(words[i], " ", ""));
+            vs.push_back(v);
+        }
+        swtd::link::write(*xml, vs);
+        
     }
     copyXmlToBinary(*xml, dest);
 }

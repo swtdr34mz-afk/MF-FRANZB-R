@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- SWTD Link: in the D4WN DAW the step rack names its lanes after the fourteen instruments and locks their own knobs per lane <!-- no-announce -->
 
 ## 0.5.17
 - Fix: a fast swipe on the phone remote could crash the DAW; a wrong key from one device no longer locks out your phone. <!-- no-announce -->
