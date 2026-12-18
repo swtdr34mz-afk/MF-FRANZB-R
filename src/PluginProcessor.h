@@ -5,6 +5,7 @@
  * MIDI in (the instruments on their General MIDI notes), the patterns saved with the project, the main out and the six
  * single outs of the hardware (BD, SD/RS, HH/CY, CP, TO/CO, CB/CL). */
 #pragma once
+#include <memory>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include "franzbaer.h"
@@ -14,6 +15,9 @@
 
 class FbProcessor : public juce::AudioProcessor
 {
+public:
+    std::shared_ptr<void> uiKeep;   /* (the editor's drawn parts, see createEditor) */
+private:
 public:
     FbProcessor();
     ~FbProcessor() override;
