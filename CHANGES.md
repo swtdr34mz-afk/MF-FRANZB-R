@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fix: knobs and the mouse wheel send the DAW one clean automation move each (no stuck touch, no jagged curve); trackpad scrolling no longer races; the phone remote keeps the order of quick moves. <!-- no-announce -->
 
 ## 1.2
 - Sound closer to the real Tanzbär: all voices measured against a raw sample set of the hardware (Audioreakt's free Tanzbär pack, sent in by Da Bug) and retuned – longer, deeper, rounder kicks, a fuller snare, darker hats and open hat with longer decays, a brighter cymbal, the clave down at its real ~1.3 kHz, a shorter cowbell, crisper maracas and rimshot.

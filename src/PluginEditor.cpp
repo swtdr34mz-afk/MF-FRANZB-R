@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MF FRANZBAER) */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "BinaryData.h"
 #include "Art.h"
 #include <cmath>
@@ -98,8 +99,8 @@ bool Control::hostMenu(const juce::MouseEvent &e)
                 menu->showNativeMenu(ed->getMouseXYRelative());
     return true;
 }
-void Control::begin() { panel.proc.param(param)->beginChangeGesture(); panel.touched(param); }
-void Control::end() { panel.proc.param(param)->endChangeGesture(); }
+void Control::begin() { swtd::gestureBegin(panel.proc.param(param)); panel.touched(param); }
+void Control::end() { swtd::gestureEnd(panel.proc.param(param)); }
 bool Control::changed()
 {
     float v = value();
@@ -469,7 +470,7 @@ void Panel::build()
                     auto *p = proc.param(P_SHUFFLE);
                     int st = (int)std::lround(proc.value(P_SHUFFLE) * 6.0f);
                     st = (st + 1) % 7;
-                    p->beginChangeGesture(); p->setValueNotifyingHost((float)st / 6.0f); p->endChangeGesture();
+                    swtd::gestureBegin(p); p->setValueNotifyingHost((float)st / 6.0f); swtd::gestureEnd(p);
                     touched(P_SHUFFLE);
                 };
                 b->ledLevel = [this] { return proc.value(P_SHUFFLE) > 0.01f ? 1.0f : 0.0f; }; break;
@@ -551,7 +552,7 @@ void Panel::build()
         b->onPress = [this](const juce::MouseEvent &e) {
             auto *p = proc.param(P_SEQ_MODE);
             int m = ((int)std::lround(proc.value(P_SEQ_MODE)) + (e.mods.isShiftDown() ? 2 : 1)) % 3;
-            p->beginChangeGesture(); p->setValueNotifyingHost(p->convertTo0to1((float)m)); p->endChangeGesture();
+            swtd::gestureBegin(p); p->setValueNotifyingHost(p->convertTo0to1((float)m)); swtd::gestureEnd(p);
             message(m == SM_DAW ? "SEQ: DAW SYNC" : m == SM_FREE ? "SEQ: FREE RUN (PLAY)" : "TRIGGER: NOTES & PADS");
         };
         b->ledLevel = [this] {
@@ -668,7 +669,7 @@ void Panel::stepPressed(int i, const juce::MouseEvent &e)
         case 8: {                                                          /* HH "Dump": the MIDI out on or off */
             auto *p = proc.param(P_MIDI_OUT);
             bool on = proc.value(P_MIDI_OUT) < 0.5f;
-            p->beginChangeGesture(); p->setValueNotifyingHost(on ? 1.0f : 0.0f); p->endChangeGesture();
+            swtd::gestureBegin(p); p->setValueNotifyingHost(on ? 1.0f : 0.0f); swtd::gestureEnd(p);
             message(on ? "MIDI OUT ON" : "MIDI OUT OFF");
             return;
         }
@@ -681,13 +682,13 @@ void Panel::stepPressed(int i, const juce::MouseEvent &e)
         case 12: {                                                         /* MTC "Sync": the sequencer's mode */
             auto *p = proc.param(P_SEQ_MODE);
             int m = ((int)std::lround(proc.value(P_SEQ_MODE)) + 1) % 3;
-            p->beginChangeGesture(); p->setValueNotifyingHost(p->convertTo0to1((float)m)); p->endChangeGesture();
+            swtd::gestureBegin(p); p->setValueNotifyingHost(p->convertTo0to1((float)m)); swtd::gestureEnd(p);
             message(m == SM_DAW ? "SEQ: DAW SYNC" : m == SM_FREE ? "SEQ: FREE RUN (PLAY)" : "TRIGGER: NOTES & PADS");
             return;
         }
         case 15: {                                                         /* MA "Setup": the oscillators' quality */
             auto *p = proc.param(P_QUALITY);
-            p->beginChangeGesture(); p->setValueNotifyingHost(proc.value(P_QUALITY) > 0.5f ? 0.0f : 1.0f); p->endChangeGesture();
+            swtd::gestureBegin(p); p->setValueNotifyingHost(proc.value(P_QUALITY) > 0.5f ? 0.0f : 1.0f); swtd::gestureEnd(p);
             message(proc.value(P_QUALITY) > 0.5f ? "QUALITY HIGH" : "QUALITY ECO");
             return;
         }
