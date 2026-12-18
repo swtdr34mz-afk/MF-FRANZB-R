@@ -162,7 +162,13 @@ void fb_param(fb_t *e, int p, float v)
 }
 float fb_get(const fb_t *e, int p) { return p >= 0 && p < FB_NPARAM ? e->p[p] : 0.0f; }
 void fb_offline(fb_t *e, int on) { e->offline = on; }
-void fb_all_off(fb_t *e) { for (int i = 0; i < FB_NINST; i++) e->v[i].on = 0; e->npend = 0; }
+void fb_all_off(fb_t *e)
+{
+    for (int i = 0; i < FB_NINST; i++) e->v[i].on = 0;
+    e->npend = 0;
+    memset(e->dcL, 0, sizeof e->dcL); memset(e->dcR, 0, sizeof e->dcR);       /* (no tail of the DC blocker after a panic) */
+    memset(e->dcxL, 0, sizeof e->dcxL); memset(e->dcxR, 0, sizeof e->dcxR);
+}
 
 /* ---------------------------------------------------------------------------------- the hits --- */
 static float tomLo(int inst) { return inst == I_LTC ? 62.0f : inst == I_MTC ? 92.0f : 135.0f; }
@@ -179,17 +185,17 @@ static void hit(fb_t *e, int inst, float gain, float acc)
     v->on = 1; v->t = 0; v->gain = gain; v->acc = acc; v->choke = 1.0f;
     switch (inst) {
     case I_BD1: {
-        v->f0 = 34.0f * powf(2.0f, P[P_BD1_TUNE] * 1.85f);
+        v->f0 = 29.5f * powf(2.0f, P[P_BD1_TUNE] * 1.85f);
         float pt = P[P_BD1_PITCH];
-        v->sweep = pt * pt * 7.5f * (1.0f + 0.3f * acc) + 0.25f;
-        v->sweepT = 0.008f + 0.034f * pt;
-        v->c1 = dcoef(0.07f * powf(30.0f, P[P_BD1_DECAY]), sr);
+        v->sweep = pt * pt * 10.0f * (1.0f + 0.3f * acc) + 0.4f;
+        v->sweepT = 0.01f + 0.04f * pt;
+        v->c1 = dcoef(0.07f + 2.8f * powf(P[P_BD1_DECAY], 1.6f), sr);
         v->e1 = 1.0f;
         v->p1 = P[P_BD1_ATTACK] * (1.0f + 0.5f * acc);          /* the click */
         v->p2 = P[P_BD1_NOISE];
         v->p3 = P[P_BD_DIST];
         v->ph[0] = was ? ph0 : 0.25f * P[P_BD1_ATTACK];   /* (still sounding: its phase kept, no click) */
-        svf_set(&v->fa, 110.0f * powf(160.0f, P[P_BD1_FILTER]) * (1.0f + 0.4f * acc), 0.72f, sr);
+        svf_set(&v->fa, 60.0f * powf(100.0f, P[P_BD1_FILTER]) * (1.0f + 0.4f * acc), 0.72f, sr);
         svf_set(&v->fb, 2600.0f + 3000.0f * P[P_BD1_FILTER], 0.9f, sr);
         break;
     }
@@ -197,7 +203,7 @@ static void hit(fb_t *e, int inst, float gain, float acc)
         v->f0 = 37.0f * powf(2.0f, P[P_BD2_TUNE] * 1.45f);
         v->sweep = 0.55f + 0.3f * acc;
         v->sweepT = 0.011f;
-        v->c1 = dcoef(0.09f * powf(26.0f, P[P_BD2_DECAY]), sr);
+        v->c1 = dcoef(0.09f + 2.4f * powf(P[P_BD2_DECAY], 1.6f), sr);
         v->e1 = 1.0f;
         v->p1 = P[P_BD2_TONE];
         svf_set(&v->fa, 500.0f * powf(14.0f, P[P_BD2_TONE]), 0.7f, sr);
@@ -209,8 +215,8 @@ static void hit(fb_t *e, int inst, float gain, float acc)
         v->p1 = 1.22f + P[P_SD_DTUNE] * 1.05f;                     /* the second oscillator's ratio */
         v->sweep = P[P_SD_PITCH] * 1.3f + 0.08f;
         v->sweepT = 0.014f;
-        v->c1 = dcoef(0.045f * powf(14.0f, P[P_SD_DECAY]), sr);  /* the drum */
-        v->c2 = dcoef(0.06f * powf(13.0f, P[P_SD_SDECAY]), sr);  /* the snares */
+        v->c1 = dcoef(0.045f + 0.75f * powf(P[P_SD_DECAY], 1.5f), sr);  /* the drum */
+        v->c2 = dcoef(0.06f + 1.4f * powf(P[P_SD_SDECAY], 1.5f), sr);  /* the snares */
         v->e1 = 1.0f; v->e2 = 1.0f;
         v->p2 = P[P_SD_SNAPPY];
         svf_set(&v->fa, 2200.0f * powf(6.5f, P[P_SD_TONE]) * (1.0f + 0.25f * acc), 0.6f, sr);
@@ -221,7 +227,7 @@ static void hit(fb_t *e, int inst, float gain, float acc)
     case I_RS: {
         float r = 0.7f * powf(2.0f, P[P_RS_TUNE]);
         v->f0 = 480.0f * r; v->p1 = 1660.0f * r;
-        v->c1 = dcoef(0.035f, sr); v->c2 = dcoef(0.022f, sr);
+        v->c1 = dcoef(0.02f, sr); v->c2 = dcoef(0.013f, sr);
         v->e1 = v->e2 = 1.0f;
         svf_set(&v->fa, 280.0f, 0.7f, sr);
         break;
@@ -231,40 +237,40 @@ static void hit(fb_t *e, int inst, float gain, float acc)
         v->f0 = powf(2.0f, (P[tp] - 0.5f) * 1.4f) * (inst == I_CY ? 0.97f : 1.0f);
         for (int k = 0; k < 6; k++) v->ph[k] = (float)((e->rng >> (k * 4)) & 15) / 16.0f;   /* (free running: not in step) */
         if (inst == I_HH) {
-            v->c1 = dcoef(0.022f * powf(15.0f, P[P_HH_DECAY]), sr);
-            svf_set(&v->fa, 8800.0f, 1.1f, sr);
-            svf_set(&v->fb, 6800.0f, 0.7f, sr);
+            v->c1 = dcoef(0.022f + 0.9f * powf(P[P_HH_DECAY], 1.6f), sr);
+            svf_set(&v->fa, 7000.0f, 1.1f, sr);
+            svf_set(&v->fb, 5600.0f, 0.7f, sr);
             if (e->v[I_OH].on) e->v[I_OH].choke = 0.0f;           /* the closed hat closes the open one */
         } else if (inst == I_OH) {
-            v->c1 = dcoef(0.14f * powf(13.0f, P[P_OH_DECAY]), sr);
+            v->c1 = dcoef(0.14f + 6.0f * P[P_OH_DECAY] * P[P_OH_DECAY], sr);
             v->c3 = dcoef(0.014f, sr);
-            svf_set(&v->fa, 8200.0f, 0.9f, sr);
-            svf_set(&v->fb, 6200.0f, 0.7f, sr);
+            svf_set(&v->fa, 6800.0f, 0.9f, sr);
+            svf_set(&v->fb, 5200.0f, 0.7f, sr);
         } else {
             v->c1 = dcoef(0.3f * powf(15.0f, P[P_CY_DECAY]), sr);   /* the low band */
             v->c2 = dcoef(0.18f * powf(15.0f, P[P_CY_DECAY]), sr);  /* the sizzle */
             v->p1 = P[P_CY_TONE];
-            svf_set(&v->fa, 3300.0f, 1.6f, sr);
-            svf_set(&v->fb, 7400.0f + 2000.0f * P[P_CY_TONE], 0.7f, sr);
+            svf_set(&v->fa, 4200.0f, 1.6f, sr);
+            svf_set(&v->fb, 6000.0f + 2000.0f * P[P_CY_TONE], 0.7f, sr);
             svf_set(&v->fc, 900.0f, 0.7f, sr);
         }
         v->e1 = v->e2 = 1.0f;
         break;
     }
     case I_CL: {
-        v->f0 = 2500.0f * powf(2.0f, (P[P_CL_TUNE] - 0.5f) * 2.0f);
-        v->c1 = dcoef(0.016f * powf(16.0f, P[P_CL_DECAY]), sr);
+        v->f0 = 1300.0f * powf(2.0f, (P[P_CL_TUNE] - 0.5f) * 2.0f);
+        v->c1 = dcoef(0.008f * powf(16.0f, P[P_CL_DECAY]), sr);
         v->e1 = 1.0f;
         break;
     }
     case I_CP: {
         v->n = 1 + (int)lroundf(P[P_CP_TRIG] * 5.0f);
         v->hold = 0.004f + P[P_CP_ATTACK] * 0.02f;               /* the spread */
-        v->c1 = dcoef(0.06f * powf(20.0f, P[P_CP_DECAY]), sr);   /* the tail */
+        v->c1 = dcoef(0.06f + 0.82f * powf(P[P_CP_DECAY], 1.3f), sr);   /* the tail */
         v->c2 = dcoef(0.022f, sr);                               /* each clap */
         v->e1 = 1.0f; v->e2 = 1.0f;
-        svf_set(&v->fa, 650.0f * powf(4.8f, P[P_CP_FILTER]), 2.4f, sr);
-        svf_set(&v->fb, 900.0f * powf(4.0f, P[P_CP_FILTER]), 1.2f, sr);
+        svf_set(&v->fa, 520.0f * powf(4.8f, P[P_CP_FILTER]), 2.4f, sr);
+        svf_set(&v->fb, 720.0f * powf(4.0f, P[P_CP_FILTER]), 1.2f, sr);
         break;
     }
     case I_LTC: case I_MTC: case I_HTC: {
@@ -287,17 +293,17 @@ static void hit(fb_t *e, int inst, float gain, float acc)
     case I_CB: {
         float c = powf(2.0f, P[P_CB_TUNE] - 0.5f);
         v->f0 = 540.0f * c; v->p1 = 800.0f * c;
-        v->c1 = dcoef(0.035f, sr); v->c2 = dcoef(0.38f, sr);
+        v->c1 = dcoef(0.02f, sr); v->c2 = dcoef(0.13f, sr);
         v->e1 = v->e2 = 1.0f;
         svf_set(&v->fa, 1650.0f * c, 1.3f, sr);
         svf_set(&v->fb, 420.0f, 0.7f, sr);
         break;
     }
     case I_MA: {
-        v->c1 = dcoef(0.025f * powf(10.0f, P[P_MA_DECAY]), sr);
+        v->c1 = dcoef(0.016f * powf(10.0f, P[P_MA_DECAY]), sr);
         v->e1 = 1.0f;
-        svf_set(&v->fa, 5200.0f, 0.8f, sr);
-        svf_set(&v->fb, 9500.0f, 0.6f, sr);
+        svf_set(&v->fa, 7000.0f, 0.8f, sr);
+        svf_set(&v->fb, 14000.0f, 0.6f, sr);
         break;
     }
     }
@@ -321,13 +327,13 @@ static inline float tick(fb_t *e, int inst, voice_t *v)
         float f = v->f0 * (1.0f + v->sweep * expf(-t / v->sweepT));
         v->ph[0] = wrap(v->ph[0] + f * dt);
         float body = sinf(TWO_PI * v->ph[0]);
-        float g = 1.0f + v->p3 * 9.0f;
+        float g = 1.0f + v->p3 * v->p3 * 8.0f;
         body = tanhf(body * g * 1.1f) / tanhf(g * 1.1f);         /* (DIST: the core driven into a square) */
         float att = 1.0f - expf(-t / 0.0007f);
         float amp = v->e1 * att;
         v->e1 *= v->c1;
-        float click = v->p1 * (0.9f * expf(-t / 0.0011f) * sinf(TWO_PI * 1350.0f * t) + 0.55f * expf(-t / 0.00045f));
-        float nz = v->p2 * svf_bp(&v->fb, noise(e)) * expf(-t / 0.028f) * 1.7f;
+        float click = v->p1 * (0.5f * expf(-t / 0.0011f) * sinf(TWO_PI * 1350.0f * t) + 0.3f * expf(-t / 0.00045f));
+        float nz = v->p2 * svf_bp(&v->fb, noise(e)) * expf(-t / 0.028f) * 1.0f;
         out = svf_lp(&v->fa, body * amp + click + nz) * 1.3f;
         if (v->e1 < 1e-4f && t > 0.05f) v->on = 0;
         break;
@@ -339,7 +345,7 @@ static inline float tick(fb_t *e, int inst, voice_t *v)
         body = tanhf(body * 1.35f) / tanhf(1.35f);
         float amp = v->e1 * (1.0f - expf(-t / 0.0012f));
         v->e1 *= v->c1;
-        float click = svf_lp(&v->fa, expf(-t / 0.0016f) * (1.0f + noise(e) * 0.3f)) * v->p1 * 1.6f;
+        float click = svf_lp(&v->fa, expf(-t / 0.0016f) * (1.0f + noise(e) * 0.3f)) * v->p1 * 1.0f;
         out = (body * amp + click) * 1.15f;
         if (v->e1 < 1e-4f && t > 0.05f) v->on = 0;
         break;
@@ -384,14 +390,14 @@ static inline float tick(fb_t *e, int inst, voice_t *v)
             float lo = svf_bp(&v->fa, m);
             float hi = svf_hp(&v->fb, m + noise(e) * 0.04f);
             float tone = v->p1;
-            out = (lo * v->e1 * (1.1f - 0.7f * tone) * 1.7f + hi * v->e2 * (0.45f + 0.9f * tone)) * a;
-            out = svf_hp(&v->fc, out) * 1.1f;
+            out = (lo * v->e1 * (0.5f - 0.35f * tone) + hi * v->e2 * (0.7f + 0.9f * tone)) * a;
+            out = svf_hp(&v->fc, out) * 2.0f;
             v->e1 *= v->c1; v->e2 *= v->c2;
             if (v->e1 < 1e-4f) v->on = 0;
         } else {
             float b = svf_bp(&v->fa, m + noise(e) * 0.06f);
             float h = svf_hp(&v->fb, b);
-            out = h * v->e1 * a * (inst == I_HH ? 3.0f : 2.7f);
+            out = h * v->e1 * a * (inst == I_HH ? 2.0f : 2.1f);
             v->e1 *= v->c1;
             if (v->choke < 1.0f) v->e1 *= v->c3;
             if (v->e1 < 1e-4f) v->on = 0;
@@ -436,7 +442,7 @@ static inline float tick(fb_t *e, int inst, voice_t *v)
         float amp = v->e1 * (1.0f - expf(-t / 0.0009f));
         v->e1 *= v->c1;
         float nz = 0.0f;
-        if (v->p1 > 0.0f) nz = svf_bp(&v->fa, noise(e)) * v->e2 * v->p1 * 1.5f;
+        if (v->p1 > 0.0f) nz = svf_bp(&v->fa, noise(e)) * v->e2 * v->p1 * 0.8f;
         if (v->n) nz += expf(-t / 0.0007f) * noise(e) * 0.35f;      /* (the conga's slap) */
         v->e2 *= v->c2;
         out = (s * amp + nz) * 0.7f;
@@ -450,7 +456,7 @@ static inline float tick(fb_t *e, int inst, voice_t *v)
         float s = (square(v->ph[0], d1, bl) + square(v->ph[1], d2, bl)) * 0.5f;
         float env = 0.62f * v->e1 + 0.38f * v->e2;
         v->e1 *= v->c1; v->e2 *= v->c2;
-        out = svf_hp(&v->fb, svf_bp(&v->fa, s)) * env * (1.0f - expf(-t / 0.0004f)) * 0.75f;
+        out = svf_hp(&v->fb, svf_bp(&v->fa, s) + 0.25f * s) * env * (1.0f - expf(-t / 0.0004f)) * 0.75f;
         if (v->e2 < 1e-4f) v->on = 0;
         break;
     }
