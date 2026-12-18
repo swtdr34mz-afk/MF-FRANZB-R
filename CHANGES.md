@@ -8,6 +8,9 @@ Discord post follow.
 
 ## Unreleased
 
+- [minor] Sound closer to the real Tanzbär: all voices measured against a raw sample set of the hardware (Audioreakt's free Tanzbär pack, sent in by Da Bug) and retuned – longer, deeper, rounder kicks, a fuller snare, darker hats and open hat with longer decays, a brighter cymbal, the clave down at its real ~1.3 kHz, a shorter cowbell, crisper maracas and rimshot.
+- Panic (all notes off) no longer leaves a tiny thump behind.
+
 ## 1.1
 - Fix: the window opens again at once - the drawn panel stays ready while the plugin is loaded instead of being drawn anew every time <!-- no-announce -->
 
