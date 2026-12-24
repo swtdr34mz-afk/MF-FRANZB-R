@@ -4,6 +4,8 @@
  * state saved with the project, the single outs.
  *   fb_ui_test                                                                                                 */
 #include "../../src/PluginEditor.h"
+#include "../../common/tools/link_test.h"
+#include "../../common/tools/undo_test.h"
 #include <cstdio>
 
 static int fails = 0;
@@ -105,6 +107,29 @@ int main()
         std::printf("  drag: %s, %.2f beats at %.0f bpm, peak %.2f, %d notes\n", t.name.toRawUTF8(), t.beats, t.bpm, pk, (int)t.notes.size());
         check(ok && files && pk > 0.05f && !t.notes.empty() && std::abs(t.audio.getNumSamples() - want) <= 1.0,
               "the pattern dragged out: a pass of audio and its notes");
+    }
+    {
+        /* SWTD Link: led by a host = alone; UNDO | REDO */
+        auto make = [](int blk) -> std::unique_ptr<juce::AudioProcessor> {
+            auto p = std::make_unique<FbProcessor>();
+            p->setPlayConfigDetails(0, p->getTotalNumOutputChannels(), 48000.0, blk);
+            p->prepareToPlay(48000.0, blk);
+            fb_pattern_t a{};
+            a.len = 16;
+            for (int s = 0; s < 16; s += 4) a.steps[s][I_BD1] = ST_ON | (s == 8 ? ST_ACC : 0);
+            a.steps[10][I_BD1] = ST_ON | (RL_3 << ST_ROLL_SHIFT);
+            a.steps[4][I_SD] = ST_ON; a.steps[12][I_SD] = ST_ON | (RL_FLAM << ST_ROLL_SHIFT);
+            for (int s = 1; s < 16; s += 2) a.steps[s][I_HH] = ST_ON;
+            p->patterns()[0] = a;
+            auto *sh = p->param(P_SHUFFLE); sh->setValueNotifyingHost(0.6f);
+            return p;
+        };
+        linktest::Machine m{ make, [](juce::AudioProcessor &p, int i) { return (uint32_t)static_cast<FbProcessor &>(p).hits[i].load(); }, FB_NINST, "BEAT" };
+        fails += linktest::run(m);
+        auto ap = make(512);
+        auto &p = static_cast<FbProcessor &>(*ap);
+        fails += undotest::run(p.history, p, [&](int s) { p.beforePattern(2, "STEPS"); p.patterns()[2].steps[s][I_CB] ^= ST_ON; },
+                               [&](int s) { return (p.patterns()[2].steps[s][I_CB] & ST_ON) != 0; });
     }
     std::printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;

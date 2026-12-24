@@ -131,6 +131,11 @@ void fb_set_mute(fb_t *e, int inst, int muted);
 int fb_mute(const fb_t *e, int inst);
 uint32_t fb_hits(const fb_t *e, int inst);   /* a counter of an instrument's hits (the panel's LEDs) */
 float fb_meter(const fb_t *e);               /* the main out's level (0..1) */
+/* A HOST LEADS (D4WN's BEAT, SWTD Link): it says with a note when a step of a pattern plays; its accent, flam or roll and the
+ * shuffle come from here (FILL still plays part B). beats: the note's place in the song. 0: no hit there */
+void fb_lead(fb_t *e, int on);
+int fb_host_hit(fb_t *e, int inst, int pattern, double beats);
+int fb_lead_len(int len);                    /* how many steps until a pattern is round in whole bars; 0: more than 64 */
 void fb_offline(fb_t *e, int on);            /* (rendering offline: the same sound, nothing else) */
 
 #ifdef __cplusplus

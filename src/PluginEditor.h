@@ -202,6 +202,7 @@ public:
     ~FbEditor() override;
     void resized() override;
     void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff0b0b0c)); }
+    bool keyPressed(const juce::KeyPress &k) override { return proc.history.key(k); }
     fb_ui::Panel &getPanel() { return panel; }
 private:
     FbProcessor &proc;

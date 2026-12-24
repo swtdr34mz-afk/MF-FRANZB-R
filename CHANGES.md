@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- UNDO and REDO beside the kit keys, for steps, patterns and kit (Ctrl/Cmd + Z, with Shift to go forward). [minor] <!-- no-announce -->
+- In D4WN, BEAT shows the pattern: the machine adds its accents, flams, rolls, shuffle and fills. <!-- no-announce -->
 
 ## 1.4
 - The window opens a little smaller the first time, so it fits into small screens and FL Studio's frame. <!-- no-announce -->

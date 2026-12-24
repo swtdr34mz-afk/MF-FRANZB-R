@@ -174,8 +174,68 @@ static int noteToInst(int n)
     }
 }
 
+/* SWTD Link, for a host that leads: every pattern in use (the first 16) */
+void FbProcessor::writeLink(juce::XmlElement &xml)
+{
+    const auto *pats = fb_patterns(engine);
+    const int cur = pattern.load();
+    if (cur >= 16 || fb_lead_len(pats[cur].len) == 0) { swtd::link::whole(xml, false); return; }     /* (it plays itself) */
+    std::vector<swtd::link::Pattern> ps;
+    auto add = [&](int i) {
+        const fb_pattern_t p = pats[i];
+        const int len = juce::jlimit(1, FB_STEPS, (int)p.len), all = fb_lead_len(len);
+        if (all == 0) return;
+        swtd::link::Pattern q;
+        q.n = i; q.length = all;
+        q.name = "A" + juce::String(i + 1);
+        bool any = false;
+        for (int t = 0; t < FB_NINST; ++t) {
+            swtd::link::Row w;
+            w.note = FB_GM_NOTE[t];
+            for (int s = 0; s < all; ++s) {
+                const auto b = p.steps[s % len][t];
+                w.steps.push_back(!(b & ST_ON) ? 0 : (b & ST_ACC) ? 127 : 100);
+                w.chance.push_back(100);
+                any = any || (b & ST_ON);
+            }
+            q.rows.push_back(w);
+        }
+        if (any || i == cur) ps.push_back(q);
+    };
+    add(cur);
+    for (int i = 0; i < 16; ++i) if (i != cur) add(i);
+    swtd::link::whole(xml, true, ps);
+}
+
+/* SWTD Link: a voice of one of the patterns as the host has it now, or a pattern copied with everything in it. Where the host's
+   grid shows a step several times (a pattern of 12), the place that changed counts, and the others follow it */
+bool FbProcessor::hostMessage(const juce::MidiMessage &m)
+{
+    int pn = 0, note = 0, len = 0;
+    juce::uint8 vel[64], prob[64];
+    const int kind = swtd::link::readHost(m, pn, note, len, vel, prob, 64);
+    if (kind == 0) return false;
+    auto *pats = fb_patterns(engine);
+    if (kind == 3) { pats[note] = pats[pn]; return true; }
+    fb_pattern_t &p = pats[pn];
+    const fb_pattern_t was = p;
+    const int own = juce::jlimit(1, FB_STEPS, (int)was.len);
+    auto cls = [](int v) { return v == 0 ? 0 : v >= 114 ? 2 : 1; };
+    for (int t = 0; t < FB_NINST; ++t)
+        if (FB_GM_NOTE[t] == note)
+            for (int i = 0; i < len; ++i) {
+                const auto b = was.steps[i % own][t];
+                const int c = cls(vel[i]);
+                if (c == (!(b & ST_ON) ? 0 : (b & ST_ACC) ? 2 : 1)) continue;
+                p.steps[i % own][t] = (uint8_t)(c == 0 ? b & ~(ST_ON | ST_ACC) : (b & ST_ROLL_MASK) | ST_ON | (c == 2 ? ST_ACC : 0));
+            }
+    return true;
+}
+
 void FbProcessor::handleMidi(const juce::MidiMessage &m)
 {
+    if (m.isSysEx()) { hostMessage(m); return; }
+    if (leading && m.isNoteOn() && fb_host_hit(engine, noteToInst(m.getNoteNumber()), m.getChannel() - 1, beatNow)) return;
     if (m.isNoteOn()) {
         int i = noteToInst(m.getNoteNumber());
         if (i >= 0) fb_play_hit(engine, i, m.getFloatVelocity(), 0);     /* (not echoed: no loop back to the DAW) */
@@ -254,7 +314,7 @@ void FbProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     juce::ScopedNoDenormals noDenormals;
     const juce::ScopedTryLock sl(stateLock);
     const int n = buffer.getNumSamples();
-    if (!sl.isLocked()) { buffer.clear(); return; }
+    if (!sl.isLocked()) { buffer.clear(); waiting.keep(midi, n, lastEnd); return; }
     sendParams(false);
     fb_offline(engine, isNonRealtime() ? 1 : 0);
     {
@@ -265,7 +325,12 @@ void FbProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
                 if (auto q = pos->getPpqPosition()) ppq = *q;
                 playing = pos->getIsPlaying();
             }
-        fb_transport(engine, hb, ppq, playing ? 1 : 0);
+        leading = beat.load() && playing && wrapperType != wrapperType_Standalone;
+        fb_lead(engine, leading ? 1 : 0);
+        fb_transport(engine, hb, ppq, playing && (leading || !beat.load()) ? 1 : 0);
+        songPpq = ppq;
+        beatsASample = hb > 1.0f ? hb / 60.0 / juce::jmax(1.0, getSampleRate()) : 0.0;
+        lastEnd = ppq + n * beatsASample;
     }
     if (int r = runRequest.exchange(-1); r >= 0) fb_run(engine, r);
     if (int p = patternRequest.exchange(-1); p >= 0) fb_select_pattern(engine, p);
@@ -307,6 +372,7 @@ void FbProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     /* MIDI at its sample; the hits out as notes (the pads' at the block's start) */
     juce::MidiBuffer out;
     hitsToMidi(out, 0, n);
+    waiting.give(beatsASample, [this](const juce::MidiMessage &m, double beats) { beatNow = beats; handleMidi(m); });
     int pos = 0;
     for (const auto meta : midi) {
         int at = juce::jlimit(0, n, meta.samplePosition);
@@ -317,6 +383,7 @@ void FbProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
             hitsToMidi(out, pos, n);
             pos = at;
         }
+        beatNow = songPpq + at * beatsASample;
         handleMidi(meta.getMessage());
     }
     if (pos < n) {
@@ -361,9 +428,43 @@ void FbProcessor::hitsToMidi(juce::MidiBuffer &out, int at, int n)
 }
 
 /* -------------------------------------------------------------------------------- programs --- */
+void FbProcessor::beforePattern(int i, const char *what)
+{
+    history.before("pattern " + juce::String(i), what, [this, i]() -> swtd::History::Restore {
+        return [this, i, p = fb_patterns(engine)[i]] { fb_patterns(engine)[i] = p; };
+    });
+}
+
+void FbProcessor::beforeRecording()
+{
+    history.close();
+    history.before("recording", "RECORDING", [this]() -> swtd::History::Restore {
+        return [this, all = std::vector<fb_pattern_t>(fb_patterns(engine), fb_patterns(engine) + FB_NPAT)] { std::copy(all.begin(), all.end(), fb_patterns(engine)); };
+    });
+    history.close();
+}
+
+void FbProcessor::beforeKit()
+{
+    history.before("kit", "KIT", [this]() -> swtd::History::Restore {
+        std::vector<float> v;
+        for (auto *p : params) v.push_back(p->getValue());
+        return [this, v, k = program] {
+            program = k;
+            for (int i = 0; i < FB_NPARAM; i++) {
+                auto *p = params[(size_t)i];
+                if (fb_kit_keeps(i) || p->getValue() == v[(size_t)i]) continue;
+                swtd::gestureBegin(p); p->setValueNotifyingHost(v[(size_t)i]); swtd::gestureEnd(p);
+            }
+            updateHostDisplay(ChangeDetails().withProgramChanged(true));
+        };
+    });
+}
+
 void FbProcessor::setCurrentProgram(int index)
 {
     if (index < 0 || index >= getNumPrograms()) return;
+    if (juce::MessageManager::existsAndIsCurrentThread()) beforeKit();
     program = index;
     std::vector<float> v((size_t)FB_NPARAM);
     if (index < FB_NKITS) fb_kit_values(index, v.data());
@@ -433,6 +534,7 @@ void FbProcessor::getStateInformation(juce::MemoryBlock &dest)
     xml->setAttribute("program", program);
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("pattern", pattern.load());
+    xml->setAttribute("mode", beat.load() ? "BEAT" : "DAWLESS");
     xml->setAttribute("selected", selected.load());
     xml->setAttribute("bank", bank.load());
     xml->setAttribute("partB", partB.load());
@@ -452,8 +554,8 @@ void FbProcessor::getStateInformation(juce::MemoryBlock &dest)
             v.params = swtd::link::knobs(*this, juce::StringArray::fromTokens(words[i], " ", ""));
             vs.push_back(v);
         }
-        swtd::link::write(*xml, vs);
-        
+        swtd::link::write(*xml, vs, "mode", "BEAT");
+        writeLink(*xml);
     }
     copyXmlToBinary(*xml, dest);
 }
@@ -462,6 +564,9 @@ void FbProcessor::setStateInformation(const void *data, int size)
 {
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
+    beat.store(xml->getStringAttribute("mode") == "BEAT");
+    xml->removeAttribute("mode");
+    if (juce::MessageManager::existsAndIsCurrentThread()) history.clear();
     program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 0));
     {
         double v = xml->getDoubleAttribute("uiScale", (double)lastScale());
