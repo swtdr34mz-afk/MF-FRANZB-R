@@ -10,6 +10,10 @@ Discord post follow.
 - Windows: the open window needs less CPU while knobs move, by automation or MIDI. It looks the same as before. <!-- no-announce -->
 - While you drag the window's corner one picture is stretched, and drawn sharp again the moment you stop. <!-- no-announce -->
 
+## 1.5
+- UNDO and REDO beside the kit keys, for steps, patterns and kit (Ctrl/Cmd + Z, with Shift to go forward). <!-- no-announce -->
+- In D4WN, BEAT shows the pattern: the machine adds its accents, flams, rolls, shuffle and fills. <!-- no-announce -->
+
 ## 1.4
 - The window opens a little smaller the first time, so it fits into small screens and FL Studio's frame. <!-- no-announce -->
 

@@ -433,7 +433,7 @@ void Panel::build()
         auto *b = button(PP(162, FL[i]), 24.0f, { 0.0f, -31.0f }, true);
         print(fn[i], PP(162, FL[i] + 21.0f), 12.5f, false, 120.0f);
         switch (i) {
-        case 0: b->onPress = [this](const juce::MouseEvent &) { proc.recordOn.store(proc.recordOn.load() ? 0 : 1); message(proc.recordOn.load() ? "REC: PLAY THE PADS" : "REC OFF"); };
+        case 0: b->onPress = [this](const juce::MouseEvent &) { if (!proc.recordOn.load()) proc.beforeRecording(); proc.recordOn.store(proc.recordOn.load() ? 0 : 1); message(proc.recordOn.load() ? "REC: PLAY THE PADS" : "REC OFF"); };
                 b->ledLevel = [this] { return proc.recordOn.load() ? (proc.running.load() && (blinkPhase / 6) % 2 ? 0.35f : 1.0f) : 0.0f; }; break;
         case 1: b->onPress = [this](const juce::MouseEvent &) { setMode(mode == ACC ? STEP : ACC); };
                 b->ledLevel = [this] { return mode == ACC ? 1.0f : 0.0f; }; break;
@@ -531,13 +531,19 @@ void Panel::build()
         return b;
     };
     {
-        auto *b = eb(1598, EY + 162, "<KIT", false);
+        auto *b = eb(1580, EY + 162, "<KIT", false);
         b->onPress = [this](const juce::MouseEvent &) { int n = proc.getNumPrograms(); proc.setCurrentProgram((proc.getCurrentProgram() + n - 1) % n); lastTouched = -1; };
         b->ledLevel = [] { return 0.0f; };
-        b = eb(1664, EY + 162, "KIT>", false);
+        b = eb(1630, EY + 162, "KIT>", false);
         b->onPress = [this](const juce::MouseEvent &) { proc.setCurrentProgram((proc.getCurrentProgram() + 1) % proc.getNumPrograms()); lastTouched = -1; };
         b->ledLevel = [] { return 0.0f; };
-        b = eb(1730, EY + 162, "SAVE", false);
+        b = eb(1730, EY + 162, "UNDO");
+        b->onPress = [this](const juce::MouseEvent &) { message(proc.history.canUndo() ? "UNDO: " + proc.history.undoLabel() : juce::String("NOTHING TO UNDO")); proc.history.undo(); lastTouched = -1; };
+        b->ledLevel = [this] { return proc.history.canUndo() ? 1.0f : 0.0f; };
+        b = eb(1780, EY + 162, "REDO");
+        b->onPress = [this](const juce::MouseEvent &) { message(proc.history.canRedo() ? "REDO: " + proc.history.redoLabel() : juce::String("NOTHING TO REDO")); proc.history.redo(); lastTouched = -1; };
+        b->ledLevel = [this] { return proc.history.canRedo() ? 1.0f : 0.0f; };
+        b = eb(1680, EY + 162, "SAVE", false);
         b->ledLevel = [] { return 0.0f; };
         b->onPress = [this](const juce::MouseEvent &) {
             auto *w = new juce::AlertWindow("SAVE KIT", "A name for this kit:", juce::MessageBoxIconType::NoIcon, this);
@@ -549,7 +555,7 @@ void Panel::build()
             }), true);
         };
         /* SYNC: the sequencer with the DAW (lit), on its own clock (blinking), or off: TRIGGER, the notes and pads only */
-        b = eb(1796, EY + 162, "SYNC");
+        b = eb(1830, EY + 162, "SYNC");
         b->onPress = [this](const juce::MouseEvent &e) {
             auto *p = proc.param(P_SEQ_MODE);
             int m = ((int)std::lround(proc.value(P_SEQ_MODE)) + (e.mods.isShiftDown() ? 2 : 1)) % 3;
@@ -573,7 +579,7 @@ void Panel::build()
             });
         };
         for (int k = 0; k < 4; k++) {
-            auto *bb = eb(1598.0f + 66.0f * (float)k, EY + 236.0f, k == 0 ? "BANK A" : k == 1 ? "B" : k == 2 ? "C" : "D");
+            auto *bb = eb(1580.0f + 250.0f / 3.0f * (float)k, EY + 236.0f, k == 0 ? "BANK A" : k == 1 ? "B" : k == 2 ? "C" : "D");
             bb->onPress = [this, k](const juce::MouseEvent &) { proc.bank.store(k); message(juce::String("BANK ") + (char)('A' + k)); };
             bb->ledLevel = [this, k] { return proc.bank.load() == k ? 1.0f : 0.0f; };
         }
@@ -663,10 +669,10 @@ void Panel::stepPressed(int i, const juce::MouseEvent &e)
         shift = false;
         switch (i) {
         case 0: setMode(LENGTH); return;
-        case 2: pt.len = (uint8_t)(pt.len > 16 ? 16 : 32); message(pt.len > 16 ? "A/B ON: 32 STEPS" : "A/B OFF: 16 STEPS"); return;
+        case 2: proc.beforePattern(cur, "A/B"); pt.len = (uint8_t)(pt.len > 16 ? 16 : 32); message(pt.len > 16 ? "A/B ON: 32 STEPS" : "A/B OFF: 16 STEPS"); return;
         case 3: clipboard.assign(1, pt); message("COPIED " + name); return;
-        case 4: { uint8_t len = pt.len; std::memset(&pt, 0, sizeof pt); pt.len = len; message("CLEARED " + name); return; }
-        case 5: if (!clipboard.empty()) { pt = clipboard[0]; message("PASTED TO " + name); } else message("NOTHING COPIED"); return;
+        case 4: { proc.beforePattern(cur, "CLEAR"); uint8_t len = pt.len; std::memset(&pt, 0, sizeof pt); pt.len = len; message("CLEARED " + name); return; }
+        case 5: if (!clipboard.empty()) { proc.beforePattern(cur, "PASTE"); pt = clipboard[0]; message("PASTED TO " + name); } else message("NOTHING COPIED"); return;
         case 8: {                                                          /* HH "Dump": the MIDI out on or off */
             auto *p = proc.param(P_MIDI_OUT);
             bool on = proc.value(P_MIDI_OUT) < 0.5f;
@@ -710,6 +716,7 @@ void Panel::stepPressed(int i, const juce::MouseEvent &e)
         if (i >= 2) { proc.pad(i - 2, e.mods.isShiftDown() ? 1.0f : 0.8f); flashAt[i - 2] = Panel::now(); }
         return;
     case LENGTH:
+        proc.beforePattern(cur, "LENGTH");
         pt.len = (uint8_t)(shownStep(i) + 1);
         message("LENGTH " + juce::String(pt.len));
         mode = STEP;
@@ -717,6 +724,7 @@ void Panel::stepPressed(int i, const juce::MouseEvent &e)
     default: break;
     }
     int idx = shownStep(i);
+    proc.beforePattern(cur, "STEPS");
     uint8_t &s = pt.steps[idx][sel];
     if (mode == ACC) s = (s & ST_ACC) ? (uint8_t)(s & ~ST_ACC) : (uint8_t)(s | ST_ACC | ST_ON);
     else if (mode == ROLL) {
@@ -974,6 +982,7 @@ std::vector<szoom::Section> Panel::zoomSections() const
 /* ----------------------------------------------------------------------------------- editor --- */
 FbEditor::FbEditor(FbProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 {
+    setWantsKeyboardFocus(true);
     /* the size: the project's (or, in a new instance, the last one used); read before the limits below, which resize
        the editor on their own */
     /* (never set: as large as the screen comfortably allows, at most the panel's own size) */

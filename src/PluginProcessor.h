@@ -12,6 +12,8 @@
 #include "presets.h"
 #include "SwtdRemote.h"
 #include "SwtdDrag.h"
+#include "SwtdLink.h"
+#include "../common/SwtdUndo.h"
 
 class FbProcessor : public juce::AudioProcessor
 {
@@ -59,6 +61,12 @@ public:
 
     /* the patterns: the panel writes their bytes directly (a byte is written whole) */
     fb_pattern_t *patterns() { return fb_patterns(engine); }
+    /* UNDO | REDO: called ahead of every change of a pattern or the kit (message thread) */
+    swtd::History history;
+    void beforePattern(int i, const char *what);
+    void beforeRecording();
+    void beforeKit();
+    std::atomic<bool> beat{false};           /* D4WN's BEAT leads: it says when, this machine adds the steps' details (SWTD Link) */
 
     /* from the panel (the audio thread picks them up) */
     void pad(int inst, float velocity);      /* a hit from the panel (played as from the keys) */
@@ -98,6 +106,12 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     static BusesProperties buses();
     void handleMidi(const juce::MidiMessage &m);
+    bool hostMessage(const juce::MidiMessage &m);
+    void writeLink(juce::XmlElement &xml);
+    bool leading = false;
+    double songPpq = 0.0, beatsASample = 0.0, lastEnd = 0.0;
+    double beatNow = 0.0;                    /* (where a note is in the song) */
+    swtd::link::LateMidi waiting;
     void hitsToMidi(juce::MidiBuffer &out, int at, int n);     /* the hits just rendered, as notes on channel 10 */
     struct NoteOff { int note; juce::int64 due; };
     std::vector<NoteOff> noteOffs;
