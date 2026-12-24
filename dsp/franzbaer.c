@@ -92,6 +92,7 @@ struct fb_s {
     fb_pattern_t pat[FB_NPAT];
     int cur, next, fillArmed, fillOn;
     long long patStart, nextStep, stepK;
+    int led, leadShift[16];        /* (a host leads: where its clip of each pattern begins) */
     int stepIdx;
     double ppq;                    /* where the sequencer is (quarter notes) */
     float bpm, hostBpm;
@@ -517,7 +518,7 @@ static void fire_step(fb_t *e, long long k, float spq)
     int pos = pmod(k - e->patStart, len);
     if (pos == 0) {                                     /* the pattern starts again: the next one, a fill */
         e->fillOn = 0;
-        if (e->next >= 0 && e->next != e->cur) { e->cur = e->next; pt = &e->pat[e->cur]; }
+        if (!e->led && e->next >= 0 && e->next != e->cur) { e->cur = e->next; pt = &e->pat[e->cur]; }
         e->next = -1;
         len = pt->len < 1 ? 1 : pt->len > FB_STEPS ? FB_STEPS : pt->len;
         e->patStart = k; pos = 0;
@@ -527,6 +528,7 @@ static void fire_step(fb_t *e, long long k, float spq)
     if (e->fillOn) idx = len <= 16 ? pos + 16 : 16 + (pos % 16);
     if (idx >= FB_STEPS) idx = FB_STEPS - 1;
     e->stepIdx = idx; e->stepK = k;
+    if (e->led && !e->fillOn) return;                   /* (the hits are the host's) */
     float acc = e->p[P_ACCENT];
     int stepSamples = (int)(spq * 0.25f);
     for (int i = 0; i < FB_NINST; i++) {
@@ -550,7 +552,7 @@ static void fire_step(fb_t *e, long long k, float spq)
 
 void fb_transport(fb_t *e, float bpm, double ppq, int playing)
 {
-    int mode = (int)lroundf(e->p[P_SEQ_MODE]);
+    int mode = e->led ? SM_DAW : (int)lroundf(e->p[P_SEQ_MODE]);
     if (mode == SM_TRIGGER) {                           /* the sequencer off: the notes and the pads only */
         e->hostPlaying = 0; e->runFlag = 0; e->running = 0; e->stepIdx = -1; e->npend = 0;
         e->bpm = playing && bpm > 1.0f ? bpm : fb_tempo_bpm(e->p[P_TEMPO]);
@@ -573,9 +575,56 @@ void fb_transport(fb_t *e, float bpm, double ppq, int playing)
         e->running = e->runFlag ? 1 : 0;
     }
 }
+int fb_lead_len(int len)
+{
+    len = len < 1 ? 1 : len > FB_STEPS ? FB_STEPS : len;
+    int n = len;
+    while (n % 16) { n += len; if (n > 64) return 0; }
+    return n;
+}
+void fb_lead(fb_t *e, int on)
+{
+    if (on && !e->led) memset(e->leadShift, 0, sizeof e->leadShift);
+    e->led = on ? 1 : 0;
+}
+int fb_host_hit(fb_t *e, int inst, int pattern, double beats)
+{
+    if (inst < 0 || inst >= FB_NINST || pattern < 0 || pattern >= FB_NPAT) return 0;
+    const fb_pattern_t *pt = &e->pat[pattern];
+    const int len = pt->len < 1 ? 1 : pt->len > FB_STEPS ? FB_STEPS : pt->len;
+    int all = fb_lead_len(len), *shift = &e->leadShift[pattern & 15];
+    if (all < 16) all = 16;
+    const long long k = (long long)floor(beats * 4.0 + 0.06);
+    int at = pmod(k - *shift, all);
+    if (!(pt->steps[at % len][inst] & ST_ON)) {         /* (the clip was moved by some bars) */
+        int b = 16;
+        while (b < all && !(pt->steps[(at + b) % all % len][inst] & ST_ON)) b += 16;
+        if (b >= all) return 0;
+        at = (at + b) % all;
+        *shift = pmod(k - at, all);
+    }
+    const int pos = at % len, fired = e->stepK == k && e->stepIdx >= 0;
+    if (pattern != e->cur) { e->cur = pattern; e->next = -1; }
+    if (!fired) e->patStart = k - pos;
+    if (!fired && pos == 0 ? e->fillArmed : e->fillOn) return 1;       /* (a fill: part B plays in its place) */
+    if (e->mute[inst]) return 1;
+    const uint8_t s = pt->steps[pos][inst];
+    const float acc = e->p[P_ACCENT], spb = e->sr * 60.0f / (e->bpm > 1.0f ? e->bpm : 120.0f);
+    const int a = (s & ST_ACC) != 0, late = (k & 1) ? (int)floorf(e->p[P_SHUFFLE] * 0.125f * spb + 0.5f) : 0, step = (int)(spb * 0.25f);
+    const float gain = a ? 1.0f : 1.0f - 0.42f * acc, ac = a ? acc : 0.0f;
+    const int roll = (s & ST_ROLL_MASK) >> ST_ROLL_SHIFT;
+    if (roll == RL_FLAM) {
+        pend_add(e, inst, late, gain * 0.5f, 0);
+        pend_add(e, inst, late + (int)(0.019f * e->sr), gain, ac);
+    } else {
+        const int n = roll >= RL_2 && roll <= RL_4 ? roll - RL_2 + 2 : 1;
+        for (int r = 0; r < n; r++) pend_add(e, inst, late + step * r / n, r ? gain * (0.78f + 0.08f * (float)r) : gain, r ? 0.0f : ac);
+    }
+    return 1;
+}
 void fb_run(fb_t *e, int on)
 {
-    if (lroundf(e->p[P_SEQ_MODE]) == SM_TRIGGER) on = 0;
+    if (!e->led && lroundf(e->p[P_SEQ_MODE]) == SM_TRIGGER) on = 0;
     if (on && !e->runFlag && !e->hostPlaying) {
         e->ppq = 0; e->nextStep = 0; e->patStart = 0; e->npend = 0;
         if (e->next >= 0) { e->cur = e->next; e->next = -1; }
