@@ -10,6 +10,7 @@
 #include "ManualText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
+#include "../common/SwtdPicture.h"
 
 juce::String fbValueText(int i, float v);
 
@@ -214,5 +215,6 @@ private:
     swtd::Tips tips { this, "mf-franzb-r", kTips };
     swtd::ValueEntry values { this, tips };     /* Cmd/Ctrl-click a control: type its value */
     swtd::HelpButton help { "mf-franzb-r" };
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FbEditor)
 };
