@@ -59,6 +59,7 @@ FbProcessor::FbProcessor() : AudioProcessor(buses()), apvts(*this, nullptr, "FRA
     for (auto &h : hits) h.store(0);
     engine = fb_new(44100.0f);
     fb_factory_patterns(fb_patterns(engine));
+    factory.assign(fb_patterns(engine), fb_patterns(engine) + 16);
     uiScale.store(lastScale());
     loadUserKits();
     setupRemote();
@@ -174,7 +175,13 @@ static int noteToInst(int n)
     }
 }
 
-/* SWTD Link, for a host that leads: every pattern in use (the first 16) */
+bool FbProcessor::freeForHost(int i) const
+{
+    return i != pattern.load() && !(hostUses.load() >> i & 1u) && std::memcmp(&fb_patterns(engine)[i], &factory[(size_t)i], sizeof(fb_pattern_t)) == 0;
+}
+
+/* SWTD Link, for a host that leads: every pattern in use (the first 16). The factory's, as long as nobody has touched them, are not:
+   else no clip in the host could get a pattern of its own */
 void FbProcessor::writeLink(juce::XmlElement &xml)
 {
     const auto *pats = fb_patterns(engine);
@@ -203,8 +210,13 @@ void FbProcessor::writeLink(juce::XmlElement &xml)
         if (any || i == cur) ps.push_back(q);
     };
     add(cur);
-    for (int i = 0; i < 16; ++i) if (i != cur) add(i);
+    std::vector<int> taken;
+    for (int i = 0; i < 16; ++i) {
+        if (i == cur || freeForHost(i)) continue;
+        if (fb_lead_len(pats[i].len) == 0) taken.push_back(i); else add(i);
+    }
     swtd::link::whole(xml, true, ps);
+    swtd::link::taken(xml, taken);
 }
 
 /* SWTD Link: a voice of one of the patterns as the host has it now, or a pattern copied with everything in it. Where the host's
@@ -216,8 +228,10 @@ bool FbProcessor::hostMessage(const juce::MidiMessage &m)
     const int kind = swtd::link::readHost(m, pn, note, len, vel, prob, 64);
     if (kind == 0) return false;
     auto *pats = fb_patterns(engine);
-    if (kind == 3) { pats[note] = pats[pn]; return true; }
+    if (kind == 3) { pats[note] = pats[pn]; hostUses.fetch_or(1u << pn | 1u << note); return true; }
     fb_pattern_t &p = pats[pn];
+    if (freeForHost(pn)) { std::memset(&p, 0, sizeof(p)); p.len = 16; }     /* (the host took it for an empty one) */
+    hostUses.fetch_or(1u << pn);
     const fb_pattern_t was = p;
     const int own = juce::jlimit(1, FB_STEPS, (int)was.len);
     auto cls = [](int v) { return v == 0 ? 0 : v >= 114 ? 2 : 1; };
@@ -235,7 +249,10 @@ bool FbProcessor::hostMessage(const juce::MidiMessage &m)
 void FbProcessor::handleMidi(const juce::MidiMessage &m)
 {
     if (m.isSysEx()) { hostMessage(m); return; }
-    if (leading && m.isNoteOn() && fb_host_hit(engine, noteToInst(m.getNoteNumber()), m.getChannel() - 1, beatNow)) return;
+    if (leading && m.isNoteOn() && fb_host_hit(engine, noteToInst(m.getNoteNumber()), m.getChannel() - 1, beatNow)) {
+        hostUses.fetch_or(1u << (m.getChannel() - 1));
+        return;
+    }
     if (m.isNoteOn()) {
         int i = noteToInst(m.getNoteNumber());
         if (i >= 0) fb_play_hit(engine, i, m.getFloatVelocity(), 0);     /* (not echoed: no loop back to the DAW) */
@@ -540,6 +557,7 @@ void FbProcessor::getStateInformation(juce::MemoryBlock &dest)
     xml->setAttribute("partB", partB.load());
     xml->setAttribute("mutes", (int)muteMask.load());
     xml->setAttribute("singleOuts", singleOuts.load());
+    xml->setAttribute("hostUses", (int)hostUses.load());
     {
         const juce::ScopedLock sl(stateLock);
         xml->setAttribute("patterns", juce::Base64::toBase64(fb_patterns(engine), sizeof(fb_pattern_t) * FB_NPAT));
@@ -577,6 +595,8 @@ void FbProcessor::setStateInformation(const void *data, int size)
     partB.store(xml->getIntAttribute("partB", 0) ? 1 : 0);
     muteMask.store((juce::uint32)xml->getIntAttribute("mutes", 0));
     singleOuts.store(xml->getIntAttribute("singleOuts", 0) ? 1 : 0);
+    hostUses.store(xml->hasAttribute("hostUses") ? (juce::uint32)xml->getIntAttribute("hostUses") : beat.load() ? 0xffffu : 0u);   /* (a song from before: all are the host's) */
+    xml->removeAttribute("hostUses");
     juce::MemoryOutputStream blob;
     if (juce::Base64::convertFromBase64(blob, xml->getStringAttribute("patterns")) && blob.getDataSize() == sizeof(fb_pattern_t) * FB_NPAT) {
         const juce::ScopedLock sl(stateLock);
