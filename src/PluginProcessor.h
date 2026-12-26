@@ -112,6 +112,9 @@ private:
     double songPpq = 0.0, beatsASample = 0.0, lastEnd = 0.0;
     double beatNow = 0.0;                    /* (where a note is in the song) */
     swtd::link::LateMidi waiting;
+    std::vector<fb_pattern_t> factory;       /* bank 1 as it came: untouched and not used by a host, it is free for one */
+    std::atomic<juce::uint32> hostUses{0};   /* the patterns a host has played or written (bit 0: A1) */
+    bool freeForHost(int i) const;
     void hitsToMidi(juce::MidiBuffer &out, int at, int n);     /* the hits just rendered, as notes on channel 10 */
     struct NoteOff { int note; juce::int64 due; };
     std::vector<NoteOff> noteOffs;

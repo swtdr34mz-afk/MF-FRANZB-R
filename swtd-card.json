@@ -1,0 +1,23 @@
+{
+  "swtdCard": 1,
+  "plugin": "MF FRANZBAER",
+  "shelf": "DRUM",
+  "kind": "drums",
+  "tile": {
+    "code": "FB",
+    "name": "MF FRANZBÄR",
+    "body": "#2c3138",
+    "accent": "#9ad04a"
+  },
+  "pitch": "none",
+  "beat": true,
+  "tip": {
+    "roles": [
+      "drums"
+    ],
+    "genres": [
+      "techno"
+    ],
+    "text": "MF FRANZBÄR for punchy analog drums."
+  }
+}
