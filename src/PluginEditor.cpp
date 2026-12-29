@@ -550,7 +550,9 @@ void Panel::build()
             w->addTextEditor("name", proc.getProgramName(proc.getCurrentProgram()));
             w->addButton("SAVE", 1, juce::KeyPress(juce::KeyPress::returnKey));
             w->addButton("CANCEL", 0, juce::KeyPress(juce::KeyPress::escapeKey));
-            w->enterModalState(true, juce::ModalCallbackFunction::create([this, w](int r) {
+            juce::Component::SafePointer<juce::Component> open(this);
+            w->enterModalState(true, juce::ModalCallbackFunction::create([this, w, open](int r) {
+                if (open == nullptr) return;   /* (the window was closed while the dialog was open) */
                 if (r == 1) message(proc.saveKit(w->getTextEditorContents("name")) < 0 ? "COULD NOT SAVE" : "KIT SAVED");
             }), true);
         };

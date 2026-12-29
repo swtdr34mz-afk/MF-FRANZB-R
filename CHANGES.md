@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fix: closing the window while the save dialog is open no longer crashes the DAW <!-- no-announce -->
 
 ## 1.7
 - In D4WN: every clip in BEAT can get a pattern of its own now. The 16 factory patterns counted as used, so there was none left. Those you changed or play stay as they are <!-- no-announce -->
