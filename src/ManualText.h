@@ -74,7 +74,7 @@ static const swtd::ManLine kManual[] = {
     { 'R', "SYNC", "DAW SYNC, FREE RUN, or TRIGGER (MIDI only)." },
     { 'R', "BANK A-D", "Four banks of 16 patterns." },
     { 'H', "Extras", "" },
-    { 'R', "Single outs", "Switch on BD, SD/RS, HH/CY, CP, TO/CO, CB/CL outputs in your DAW: one track per drum." },
+    { 'R', "Single outs", "Press OUTS (top right, its lamp lights up) and switch on the BD, SD/RS, HH/CY, CP, TO/CO, CB/CL outputs in your DAW: one track per drum. OUTS off: everything on the main out." },
     { 'R', "MIDI out", "Every hit goes out as a General MIDI note on channel 10. Record the pattern as notes." },
     { 'R', "Section zoom", "Click a section's name: it fills the window. Esc goes back." },
     { 'R', "Any size", "Drag the window's corner. The size is remembered." },

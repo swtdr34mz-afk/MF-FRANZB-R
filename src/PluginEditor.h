@@ -175,6 +175,19 @@ private:
 
     std::vector<std::unique_ptr<juce::Component>> owned;
     std::unique_ptr<juce::Component> phone;      /* PHONE: the phone remote's QR code */
+    /* OUTS beside PHONE, the same as SHIFT + CB: its lamp is on while the drums go to their own outs */
+    struct OutsKey : juce::Component, juce::SettableTooltipClient {
+        explicit OutsKey(Panel &p_) : p(p_) { setMouseCursor(juce::MouseCursor::PointingHandCursor); }
+        void paint(juce::Graphics &g) override;
+        void mouseDown(const juce::MouseEvent &e) override { if (!e.mods.isPopupMenu()) { down = true; repaint(); } }
+        void mouseUp(const juce::MouseEvent &e) override;
+        void mouseEnter(const juce::MouseEvent &) override { hover = true; repaint(); }
+        void mouseExit(const juce::MouseEvent &) override { hover = false; repaint(); }
+        Panel &p;
+        bool down = false, hover = false, on = false;
+    };
+    OutsKey outsKey{ *this };
+    void toggleOuts();
     std::unique_ptr<swtd::drag::Key> dragWav, dragMidi;   /* the pattern dragged out into the DAW */
     std::vector<Control *> controls;
     std::vector<HwButton *> buttons;
