@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- New OUTS key at the top right, beside PHONE: one click and every drum goes to its own output, to record or export it alone. Its red lamp shows that it is on. (It was hidden on SHIFT + CB before, that still works.) Switch the plugin's outputs on in your DAW first
 
 ## 1.8
 - Fix: closing the window while the save dialog is open no longer crashes the DAW <!-- no-announce -->

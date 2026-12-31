@@ -15,6 +15,7 @@ int main(int argc, char **argv)
         FbProcessor proc;
         proc.setCurrentProgram(kit);
         proc.selected.store(I_BD1);
+        if (juce::SystemStats::getEnvironmentVariable("FB_OUTS", {}).isNotEmpty()) proc.singleOuts.store(1);
         FbEditor ed(proc);
         auto &panel = ed.getPanel();
         panel.setTransform({});

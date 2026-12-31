@@ -65,6 +65,32 @@ int main()
         else check(mainPk > 0.1f && bdPk < 1e-4f, "default: the kick on the main out, all outs on");
     }
     {
+        /* the OUTS key beside PHONE: a click switches, its lamp follows, also when a project brings another setting */
+        FbProcessor proc;
+        FbEditor ed(proc);
+        auto &panel = ed.getPanel();
+        juce::Component *outs = nullptr;
+        for (auto *c : panel.getChildren())
+            if (auto *t = dynamic_cast<juce::SettableTooltipClient *>(c); t != nullptr && t->getTooltip().startsWith("OUTS")) outs = c;
+        check(outs != nullptr, "OUTS key: on the panel");
+        if (outs != nullptr) {
+            int touching = 0;
+            for (auto *c : panel.getChildren()) touching += c != outs && c->isVisible() && c->getBounds().intersects(outs->getBounds());
+            check(touching == 0, "OUTS key: touches nothing");
+            auto ms = juce::Desktop::getInstance().getMainMouseSource();
+            auto ev = [&](juce::Point<float> at) { return juce::MouseEvent(ms, at, juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, outs, outs, juce::Time(), at, juce::Time(), 1, false); };
+            auto shot = [&] { return outs->createComponentSnapshot(outs->getLocalBounds()).getPixelAt(16, 16); };
+            const auto dark = shot();
+            outs->mouseDown(ev({ 20, 15 })); outs->mouseUp(ev({ 20, 15 }));
+            check(proc.singleOuts.load() == 1, "OUTS key: a click, and the drums go to their own outs");
+            check(shot().getRed() > dark.getRed() + 100, "OUTS key: its lamp is on");
+            outs->mouseDown(ev({ 20, 15 })); outs->mouseUp(ev({ 200, 90 }));
+            check(proc.singleOuts.load() == 1, "OUTS key: let go beside it, nothing happens");
+            outs->mouseDown(ev({ 20, 15 })); outs->mouseUp(ev({ 20, 15 }));
+            check(proc.singleOuts.load() == 0 && shot().getRed() < 60, "OUTS key: and back");
+        }
+    }
+    {
         /* the MIDI out: a pad goes out as its General MIDI note on channel 10, and ends; the sequencer's steps too */
         FbProcessor proc;
         proc.prepareToPlay(48000.0, 512);

@@ -295,8 +295,14 @@ Panel::Panel(FbProcessor &p) : proc(p)
     for (int i = 0; i < FB_NINST; i++) lastHits[i] = proc.hits[i].load();
     build();
     phone = proc.remote.makeButton(juce::Colour(0xffe2e4e6), juce::Colour(0xff2c2e31));
-    phone->setBounds(1566, 114, 112, 32);
+    /* four keys, two by two, in the middle between the name and the frame */
+    phone->setBounds(1533, 114, 92, 32);
     addAndMakeVisible(*phone);
+    outsKey.setBounds(1633, 114, 92, 32);
+    outsKey.on = proc.singleOuts.load() != 0;
+    outsKey.setTooltip("OUTS: lamp off = every drum on the main out. Lamp on = each drum on its own out, to record or export it alone "
+                       "(switch the plugin's outputs on in your DAW first)");
+    addAndMakeVisible(outsKey);
     /* WAV / MIDI under PHONE: pressed they render the pattern, dragged it goes into the DAW (swtd-drag/) */
     auto make = [this](swtd::drag::Take &t) { return proc.dragTake(t); };
     dragWav = std::make_unique<swtd::drag::Key>(swtd::drag::Key::WAV, "MF FRANZBAER", make);
@@ -308,9 +314,56 @@ Panel::Panel(FbProcessor &p) : proc(p)
         k->fontFn = [](float h) { return Fonts::get().heavy(h); };
         addAndMakeVisible(*k);
     }
-    dragWav->setBounds(1566, 154, 72, 28);
-    dragMidi->setBounds(1644, 154, 72, 28);
+    dragWav->setBounds(1533, 154, 92, 28);
+    dragMidi->setBounds(1633, 154, 92, 28);
     startTimerHz(30);
+}
+
+/* the same key as PHONE beside it, its lamp in the panel's red */
+void Panel::OutsKey::paint(juce::Graphics &g)
+{
+    auto r = getLocalBounds().toFloat().reduced(1.5f, 2.0f).withTrimmedBottom(0.5f);
+    const float rad = 3.5f;
+    g.setColour(juce::Colours::black.withAlpha(0.45f));
+    g.fillRoundedRectangle(r.translated(0.0f, 1.6f).expanded(0.6f), rad + 0.6f);
+    if (down) r = r.translated(0.0f, 0.8f);
+    const auto face = juce::Colour(0xff2c2e31).brighter(hover ? 0.10f : 0.0f);
+    g.setGradientFill(juce::ColourGradient(face.brighter(down ? 0.05f : 0.18f), r.getX(), r.getY(), face.darker(0.35f), r.getX(), r.getBottom(), false));
+    g.fillRoundedRectangle(r, rad);
+    g.setColour(juce::Colours::white.withAlpha(0.10f));
+    g.drawLine(r.getX() + rad, r.getY() + 0.8f, r.getRight() - rad, r.getY() + 0.8f, 1.0f);
+    g.setColour(juce::Colours::black.withAlpha(0.55f));
+    g.drawRoundedRectangle(r, rad, 1.0f);
+    const float d = 7.0f;
+    auto led = juce::Rectangle<float>(d, d).withCentre({ r.getX() + r.getHeight() * 0.5f + 1.0f, r.getCentreY() });
+    if (on) {
+        g.setGradientFill(juce::ColourGradient(RED.withAlpha(0.5f), led.getCentreX(), led.getCentreY(), RED.withAlpha(0.0f), led.getCentreX() + d * 1.6f, led.getCentreY(), true));
+        g.fillEllipse(led.expanded(d * 1.1f));
+    }
+    g.setColour(on ? RED : juce::Colour(0xff050505));
+    g.fillEllipse(led);
+    g.setColour(juce::Colours::white.withAlpha(on ? 0.6f : 0.08f));
+    g.fillEllipse(led.reduced(d * 0.3f).translated(-d * 0.12f, -d * 0.12f));
+    g.setColour(juce::Colour(0xffe2e4e6).withAlpha(hover ? 1.0f : 0.88f));
+    g.setFont(juce::Font(juce::FontOptions(13.75f, juce::Font::bold).withKerningFactor(0.08f)));
+    g.drawFittedText("OUTS", r.withTrimmedLeft(r.getHeight() * 0.8f + 2.0f).withTrimmedRight(3).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+}
+
+void Panel::OutsKey::mouseUp(const juce::MouseEvent &e)
+{
+    if (down && getLocalBounds().contains(e.getPosition())) p.toggleOuts();
+    down = false;
+    repaint();
+}
+
+/* the outs: all on the main one, or the single outs (the OUTS key and SHIFT + CB) */
+void Panel::toggleOuts()
+{
+    const int on = proc.singleOuts.load() ? 0 : 1;
+    proc.singleOuts.store(on);
+    outsKey.on = on != 0;
+    outsKey.repaint();
+    message(on ? "OUTS: SINGLE" : "OUTS: ALL ON MAIN");
 }
 
 std::function<juce::uint32()> Panel::clock;
@@ -683,9 +736,7 @@ void Panel::stepPressed(int i, const juce::MouseEvent &e)
             return;
         }
         case 14: {                                                         /* the outs: all on the main one, or the single outs */
-            int on = proc.singleOuts.load() ? 0 : 1;
-            proc.singleOuts.store(on);
-            message(on ? "OUTS: SINGLE" : "OUTS: ALL ON MAIN");
+            toggleOuts();
             return;
         }
         case 12: {                                                         /* MTC "Sync": the sequencer's mode */
@@ -764,6 +815,7 @@ void Panel::updateDisplay()
 void Panel::timerCallback()
 {
     if (int p = watch.poll(proc); p >= 0 && p < FB_NPARAM) touched(p);
+    if (const bool o = proc.singleOuts.load() != 0; o != outsKey.on) { outsKey.on = o; outsKey.repaint(); }   /* a project loaded */
     blinkPhase++;
     auto now = Panel::now();
     for (int i = 0; i < FB_NINST; i++) {
