@@ -314,8 +314,15 @@ Panel::Panel(FbProcessor &p) : proc(p)
         k->fontFn = [](float h) { return Fonts::get().heavy(h); };
         addAndMakeVisible(*k);
     }
-    dragWav->setBounds(1533, 154, 92, 28);
-    dragMidi->setBounds(1633, 154, 92, 28);
+    dragWav->setBounds(1533, 154, 59, 28);
+    dragMidi->setBounds(1599, 154, 60, 28);
+    /* STEMS: every drum as its own WAV (common/SwtdStems.h) */
+    stems.body = dragWav->body;
+    stems.text = dragWav->text;
+    stems.lit = dragWav->lit;
+    stems.fontFn = dragWav->fontFn;
+    stems.setBounds(1666, 154, 59, 28);
+    addAndMakeVisible(stems);
     startTimerHz(30);
 }
 
