@@ -624,4 +624,31 @@ juce::AudioProcessorEditor *FbProcessor::createEditor() {
        closing and opening the editor draws nothing again (freed with this instance, on the message thread) */
     if (!uiKeep) uiKeep = std::make_shared<UiKeep>(); return new FbEditor(*this); }
 
+/* ---------------------------------------------------------------------------------------- the stems --- */
+swtd::stems::Job FbProcessor::stemJob()
+{
+    double tempo = bpm.load();
+    if (tempo < 20.0 || tempo > 400.0) tempo = fb_tempo_bpm(value(P_TEMPO));
+    const int pat = juce::jlimit(0, FB_NPAT - 1, pattern.load());
+    swtd::stems::Job j;
+    j.product = "MF FRANZBAER";
+    j.bpm = tempo;
+    {
+        const juce::ScopedLock sl(stateLock);
+        j.beats = juce::jlimit(1, FB_STEPS, (int)fb_patterns(engine)[pat].len) * 0.25;
+    }
+    j.name = "Pattern " + juce::String::charToString((juce::juce_wchar)('A' + pat / 16)) + juce::String(pat % 16 + 1).paddedLeft('0', 2);
+    return j;
+}
+
+void FbProcessor::stemSetup(juce::AudioProcessor &copy, bool split)
+{
+    auto &c = static_cast<FbProcessor &>(copy);
+    c.beat = false;
+    c.singleOuts = split ? 1 : 0;
+    c.muteMask = muteMask.load();
+    c.patternRequest = pattern.load();
+    if (auto *p = c.params[(size_t)P_SEQ_MODE]) p->setValueNotifyingHost(p->convertTo0to1((float)SM_DAW));
+}
+
 juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new FbProcessor(); }

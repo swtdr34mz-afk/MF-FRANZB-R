@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- **STEMS**: one click and every drum is a WAV of its own, plus the whole mix, all the same length from the first beat on. They land in Documents/swtdr34mz/MF FRANZBAER/Stems [minor] <!-- no-announce -->
 
 ## 1.9
 - New OUTS key at the top right, beside PHONE: one click and every drum goes to its own output, to record or export it alone. Its red lamp shows that it is on. (It was hidden on SHIFT + CB before, that still works.) Switch the plugin's outputs on in your DAW first

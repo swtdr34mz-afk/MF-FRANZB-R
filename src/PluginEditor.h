@@ -188,6 +188,7 @@ private:
     };
     OutsKey outsKey{ *this };
     void toggleOuts();
+    swtd::stems::Key stems{proc, proc};
     std::unique_ptr<swtd::drag::Key> dragWav, dragMidi;   /* the pattern dragged out into the DAW */
     std::vector<Control *> controls;
     std::vector<HwButton *> buttons;
